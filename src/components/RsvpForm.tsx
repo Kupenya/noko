@@ -13,7 +13,8 @@ export default function RsvpForm() {
   const [state, setState] = useState<"idle" | "sending" | "done">("idle");
   const [err, setErr] = useState("");
   const [code, setCode] = useState("");
-  const [allowedGuests, setAllowedGuests] = useState(10);
+  const [allowedGuests, setAllowedGuests] = useState(1);
+  const [totalSeats, setTotalSeats] = useState(1);
   const [invitationName, setInvitationName] = useState("");
   const [validated, setValidated] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -75,33 +76,30 @@ export default function RsvpForm() {
     }
     setValidated(true);
     setInvitationName(body.householdName || "");
-    setAllowedGuests(Number(body.allowedGuests) || 10);
+    const total = Number(body.allowedGuests) || 1;
+    setTotalSeats(total);
+    setAllowedGuests(Number(body.remainingSeats) || 1);
     setF((current: any) => ({
       ...current,
-      name: body.rsvp?.name || body.householdName || current.name,
-      email: body.rsvp?.email || current.email,
-      attending: body.rsvp ? !!body.rsvp.attending : true,
-      guests: body.rsvp
-        ? Math.min(body.rsvp.guests || 1, body.allowedGuests || 10)
-        : 1,
-      dietary: body.rsvp?.dietary || current.dietary,
-      message: body.rsvp?.message || current.message,
+      // A shared group code shouldn't prefill the group name as the guest's own name.
+      name: current.name || (total === 1 ? body.householdName || "" : ""),
+      guests: 1,
     }));
   }
 
   if (state === "done")
     return (
-      <div className="max-w-2xl mx-auto bg-[#fffdfa] border border-[#173f3b]/10 p-10 md:p-14 text-center shadow-[0_20px_60px_rgba(45,70,62,.08)]">
-        <div className="w-14 h-14 mx-auto rounded-full border border-[#c5a27a] flex items-center justify-center text-[#173f3b] text-2xl">
+      <div className="max-w-2xl mx-auto bg-paper border border-primary/10 p-10 md:p-14 text-center shadow-[0_20px_60px_rgb(var(--c-primary)/.08)]">
+        <div className="w-14 h-14 mx-auto rounded-full border border-accent-light flex items-center justify-center text-primary text-2xl">
           ✓
         </div>
-        <p className="mt-6 text-[10px] uppercase tracking-[0.28em] text-[#a07955]">
+        <p className="mt-6 text-[10px] uppercase tracking-[0.28em] text-accent-dark">
           Response received
         </p>
-        <h3 className="mt-3 font-display text-4xl text-[#173f3b]">
+        <h3 className="mt-3 font-display text-4xl text-primary">
           Thank you, {f.name}
         </h3>
-        <p className="mt-4 text-sm text-[#65706d]">
+        <p className="mt-4 text-sm text-muted">
           We have recorded your response and sent it for {f.email}.
         </p>
       </div>
@@ -110,14 +108,14 @@ export default function RsvpForm() {
   return (
     <form
       onSubmit={submit}
-      className="max-w-3xl mx-auto bg-[#fffdfa] border border-[#173f3b]/10 p-6 md:p-10 shadow-[0_20px_60px_rgba(45,70,62,.07)]"
+      className="max-w-3xl mx-auto bg-paper border border-primary/10 p-6 md:p-10 shadow-[0_20px_60px_rgb(var(--c-primary)/.07)]"
     >
       {!validated && (
-        <div className="mb-7 bg-[#edf1ec] border border-[#173f3b]/10 p-5 rounded-[4px]">
-          <p className="text-[10px] uppercase tracking-[0.16em] text-[#65706d]">
+        <div className="mb-7 bg-soft border border-primary/10 p-5 rounded-[4px]">
+          <p className="text-[10px] uppercase tracking-[0.16em] text-muted">
             Private RSVP
           </p>
-          <p className="mt-2 font-display text-2xl text-[#173f3b]">
+          <p className="mt-2 font-display text-2xl text-primary">
             Enter your invitation code
           </p>
           <div className="mt-4 flex flex-col sm:flex-row gap-3">
@@ -137,25 +135,31 @@ export default function RsvpForm() {
             </button>
           </div>
           {invitationName && (
-            <p className="mt-3 text-sm text-[#65706d]">
+            <p className="mt-3 text-sm text-muted">
               Invitation for {invitationName}
             </p>
           )}
         </div>
       )}
       {validated && (
-        <div className="mb-7 flex items-center justify-between gap-3 bg-[#edf1ec] border border-[#173f3b]/10 p-4 rounded-[4px]">
+        <div className="mb-7 flex items-center justify-between gap-3 bg-soft border border-primary/10 p-4 rounded-[4px]">
           <div>
-            <p className="text-[10px] uppercase tracking-[0.16em] text-[#65706d]">
+            <p className="text-[10px] uppercase tracking-[0.16em] text-muted">
               Invitation validated
             </p>
-            <p className="mt-1 font-display text-xl text-[#173f3b]">
+            <p className="mt-1 font-display text-xl text-primary">
               {invitationName}
             </p>
+            {totalSeats > 1 && (
+              <p className="mt-1 text-xs text-muted">
+                {allowedGuests} of {totalSeats} seats still available on this
+                invitation
+              </p>
+            )}
           </div>
           <button
             type="button"
-            className="text-xs text-[#65706d] underline"
+            className="text-xs text-muted underline"
             onClick={() => {
               setValidated(false);
               setCode("");
@@ -168,7 +172,7 @@ export default function RsvpForm() {
       )}
       <div className="grid md:grid-cols-2 gap-5">
         <label>
-          <span className="text-[10px] uppercase tracking-[0.16em] text-[#65706d]">
+          <span className="text-[10px] uppercase tracking-[0.16em] text-muted">
             Full name
           </span>
           <input
@@ -180,7 +184,7 @@ export default function RsvpForm() {
           />
         </label>
         <label>
-          <span className="text-[10px] uppercase tracking-[0.16em] text-[#65706d]">
+          <span className="text-[10px] uppercase tracking-[0.16em] text-muted">
             Email address
           </span>
           <input
@@ -195,7 +199,7 @@ export default function RsvpForm() {
       </div>
 
       <div className="mt-7">
-        <p className="text-[10px] uppercase tracking-[0.16em] text-[#65706d] mb-3">
+        <p className="text-[10px] uppercase tracking-[0.16em] text-muted mb-3">
           Will you join us?
         </p>
         <div className="grid sm:grid-cols-2 gap-3">
@@ -206,8 +210,8 @@ export default function RsvpForm() {
               onClick={() => set("attending", v)}
               className={`py-4 px-5 rounded-[3px] border text-sm transition-all ${
                 f.attending === v
-                  ? "bg-[#173f3b] text-white border-[#173f3b] shadow-lg"
-                  : "bg-[#f8f5ef] text-[#65706d] border-[#173f3b]/10 hover:border-[#173f3b]/30"
+                  ? "bg-primary text-white border-primary shadow-lg"
+                  : "bg-cream text-muted border-primary/10 hover:border-primary/30"
               }`}
             >
               {v ? "Joyfully accept" : "Regretfully decline"}
@@ -219,8 +223,8 @@ export default function RsvpForm() {
       {f.attending && (
         <div className="grid md:grid-cols-2 gap-5 mt-7">
           <label>
-            <span className="text-[10px] uppercase tracking-[0.16em] text-[#65706d]">
-              Number of guests
+            <span className="text-[10px] uppercase tracking-[0.16em] text-muted">
+              Number of guests (including you)
             </span>
             <input
               className="inp mt-2"
@@ -232,7 +236,7 @@ export default function RsvpForm() {
             />
           </label>
           <label>
-            <span className="text-[10px] uppercase tracking-[0.16em] text-[#65706d]">
+            <span className="text-[10px] uppercase tracking-[0.16em] text-muted">
               Dietary notes
             </span>
             <input
@@ -246,7 +250,7 @@ export default function RsvpForm() {
       )}
 
       <label className="block mt-7">
-        <span className="text-[10px] uppercase tracking-[0.16em] text-[#65706d]">
+        <span className="text-[10px] uppercase tracking-[0.16em] text-muted">
           A note for the couple
         </span>
         <textarea

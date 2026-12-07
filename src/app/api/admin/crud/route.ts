@@ -2,6 +2,9 @@ import { NextResponse } from 'next/server'
 import { query } from '@/lib/postgres'
 import { getAdminEmail } from '@/lib/auth'
 
+// Column names are interpolated into SQL, so only plain identifiers are accepted.
+const validColumns = (data: Record<string, any>) => Object.keys(data).every(key => /^[a-z_][a-z0-9_]*$/.test(key))
+
 const allowed = new Set(['site_settings','site_sections','custom_sections','story_sections','events','color_palette','registry_items','gallery_images','faqs','rsvps','reservations'])
 
 export async function GET(req: Request) {
@@ -11,7 +14,9 @@ export async function GET(req: Request) {
   const order = table === 'site_settings' ? 'id'
     : ['story_sections','events','color_palette','registry_items','gallery_images','faqs','site_sections','custom_sections'].includes(table) ? 'position'
     : 'created_at'
-  const result = await query(`select * from ${table} order by ${order} asc nulls first`)
+  const result = table === 'rsvps'
+    ? await query(`select r.*, i.code as invitation_code, i.household_name as invitation_name from rsvps r left join invitations i on i.id = r.invitation_id order by r.created_at asc`)
+    : await query(`select * from ${table} order by ${order} asc nulls first`)
   return NextResponse.json({ rows: result.rows })
 }
 
@@ -22,6 +27,7 @@ export async function POST(req: Request) {
   if (!allowed.has(table)) return NextResponse.json({ error: 'Invalid table.' }, { status: 400 })
   const data = body.data || {}
   delete data.id; delete data.created_at; delete data.updated_at
+  if (!validColumns(data)) return NextResponse.json({ error: 'Invalid field.' }, { status: 400 })
 
   if (table === 'site_settings') {
     data.id = 1
@@ -55,7 +61,9 @@ export async function PUT(req: Request) {
   if (!allowed.has(table) || !Number.isInteger(id)) return NextResponse.json({ error: 'Invalid request.' }, { status: 400 })
   const data = body.data || {}
   delete data.id; delete data.created_at; delete data.updated_at
+  if (!validColumns(data)) return NextResponse.json({ error: 'Invalid field.' }, { status: 400 })
   const keys = Object.keys(data)
+  if (!keys.length) return NextResponse.json({ error: 'No values.' }, { status: 400 })
   const values = Object.values(data)
   const set = keys.map((key, i) => `${key}=$${i + 1}`).join(',')
   const result = await query(`update ${table} set ${set} where id=$${keys.length + 1} returning id`, [...values, id])
