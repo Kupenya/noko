@@ -12,7 +12,9 @@ export async function POST(req: Request) {
   if (problem) return NextResponse.json({ error: problem.error }, { status: problem.status })
 
   const remaining = invitation.allowed_guests - (await seatsClaimed({ query }, invitation.id))
-  if (remaining <= 0) return NextResponse.json({ error: fullMessage(invitation.allowed_guests), full: true }, { status: 409 })
+  if (remaining <= 0) return NextResponse.json({ error: fullMessage(), full: true }, { status: 409 })
 
-  return NextResponse.json({ valid: true, householdName: invitation.household_name, allowedGuests: invitation.allowed_guests, remainingSeats: remaining })
+  // No seat numbers go to the guest: only whether the invite is personal (1 seat) and
+  // whether they may bring anyone.
+  return NextResponse.json({ valid: true, householdName: invitation.household_name, personal: invitation.allowed_guests === 1, canBringGuests: remaining > 1 })
 }

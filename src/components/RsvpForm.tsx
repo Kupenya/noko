@@ -13,8 +13,8 @@ export default function RsvpForm() {
   const [state, setState] = useState<"idle" | "sending" | "done">("idle");
   const [err, setErr] = useState("");
   const [code, setCode] = useState("");
-  const [allowedGuests, setAllowedGuests] = useState(1);
-  const [totalSeats, setTotalSeats] = useState(1);
+  const [canBringGuests, setCanBringGuests] = useState(false);
+  const [personal, setPersonal] = useState(true);
   const [invitationName, setInvitationName] = useState("");
   const [validated, setValidated] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -34,7 +34,7 @@ export default function RsvpForm() {
       body: JSON.stringify({
         ...f,
         code,
-        guests: Math.min(Number(f.guests) || 1, allowedGuests),
+        guests: canBringGuests ? Math.max(Number(f.guests) || 1, 1) : 1,
       }),
     });
     if (r.ok) setState("done");
@@ -79,13 +79,12 @@ export default function RsvpForm() {
       localStorage.setItem("invite-code", invitationCode.toUpperCase());
     } catch {}
     setInvitationName(body.householdName || "");
-    const total = Number(body.allowedGuests) || 1;
-    setTotalSeats(total);
-    setAllowedGuests(Number(body.remainingSeats) || 1);
+    setPersonal(!!body.personal);
+    setCanBringGuests(!!body.canBringGuests);
     setF((current: any) => ({
       ...current,
-      // A shared group code shouldn't prefill the group name as the guest's own name.
-      name: current.name || (total === 1 ? body.householdName || "" : ""),
+      // A shared code (e.g. from a parent) shouldn't prefill the sharer's name as the guest's.
+      name: current.name || (body.personal ? body.householdName || "" : ""),
       guests: 1,
     }));
   }
@@ -139,7 +138,7 @@ export default function RsvpForm() {
           </div>
           {invitationName && (
             <p className="mt-3 text-sm text-muted">
-              Invitation for {invitationName}
+              Invitation {personal ? "for" : "from"} {invitationName}
             </p>
           )}
         </div>
@@ -148,17 +147,11 @@ export default function RsvpForm() {
         <div className="mb-7 flex items-center justify-between gap-3 bg-soft border border-primary/10 p-4 rounded-[4px]">
           <div>
             <p className="text-[10px] uppercase tracking-[0.16em] text-muted">
-              Invitation validated
+              {personal ? "Invitation for" : "Invitation from"}
             </p>
             <p className="mt-1 font-display text-xl text-primary">
               {invitationName}
             </p>
-            {totalSeats > 1 && (
-              <p className="mt-1 text-xs text-muted">
-                {allowedGuests} of {totalSeats} seats still available on this
-                invitation
-              </p>
-            )}
           </div>
           <button
             type="button"
@@ -225,19 +218,20 @@ export default function RsvpForm() {
 
       {f.attending && (
         <div className="grid md:grid-cols-2 gap-5 mt-7">
-          <label>
-            <span className="text-[10px] uppercase tracking-[0.16em] text-muted">
-              Number of guests (including you)
-            </span>
-            <input
-              className="inp mt-2"
-              type="number"
-              min={1}
-              max={allowedGuests}
-              value={f.guests}
-              onChange={(e) => set("guests", e.target.value)}
-            />
-          </label>
+          {canBringGuests && (
+            <label>
+              <span className="text-[10px] uppercase tracking-[0.16em] text-muted">
+                Number of guests (including you)
+              </span>
+              <input
+                className="inp mt-2"
+                type="number"
+                min={1}
+                value={f.guests}
+                onChange={(e) => set("guests", e.target.value)}
+              />
+            </label>
+          )}
           <label>
             <span className="text-[10px] uppercase tracking-[0.16em] text-muted">
               Dietary notes

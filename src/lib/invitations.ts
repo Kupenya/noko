@@ -13,5 +13,10 @@ export function invitationProblem(invitation: any) {
   return null
 }
 
-export const fullMessage = (allowed: number) =>
-  `All ${allowed} seat${allowed === 1 ? '' : 's'} on this invitation have been claimed. Please contact the couple if you think this is a mistake.`
+// Guest-facing messages never reveal how many seats an invitation holds or has left:
+// whoever shared the link (e.g. a parent with 30 seats) shouldn't have that exposed.
+export const fullMessage = () =>
+  'This invitation is no longer accepting responses. Please contact the person who invited you.'
+
+export const tooManyMessage = () =>
+  'This invitation cannot include that many guests. Please reduce the number, or contact the person who invited you.'
