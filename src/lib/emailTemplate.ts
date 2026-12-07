@@ -12,12 +12,25 @@ export const PLACEHOLDERS = [
   { key: 'invitation', label: 'Invitation name' },
 ] as const
 
-export type EmailVars = Partial<Record<(typeof PLACEHOLDERS)[number]['key'], string>>
+// Extra placeholders only meaningful in the entry-pass email.
+export const PASS_PLACEHOLDERS = [
+  ...PLACEHOLDERS,
+  { key: 'category', label: 'Guest category' },
+  { key: 'table', label: 'Table' },
+  { key: 'seat', label: 'Seat' },
+  { key: 'pass_link', label: 'Pass link' },
+] as const
+
+export type EmailVars = Partial<Record<(typeof PASS_PLACEHOLDERS)[number]['key'], string>>
 
 export const DEFAULT_TEMPLATES = {
   attending: {
     subject: "Thank you, {{name}}! We can't wait to celebrate with you",
     body: '<p>Dear {{name}},</p><p>Thank you for your RSVP. We are <b>so happy</b> you will be there, and we have saved <b>{{guests}}</b> seat(s) for you.</p><p>Event details are on our website: <a href="{{website}}">{{website}}</a></p><p><i>With love,</i><br>{{couple}}</p>',
+  },
+  pass: {
+    subject: 'Your entry pass for {{couple}}',
+    body: '<p>Dear {{name}},</p><p>We are counting down to {{date}}! Please show the QR code below to the ushers when you arrive. It admits <b>{{guests}}</b> guest(s).</p><p><b>Category:</b> {{category}}<br><b>Table:</b> {{table}}<br><b>Seat:</b> {{seat}}</p><p>You can also open your pass here: <a href="{{pass_link}}">{{pass_link}}</a></p><p><i>Please keep this pass to yourself. Each pass can only be used once.</i></p><p>With love,<br>{{couple}}</p>',
   },
   declined: {
     subject: 'Thank you for letting us know, {{name}}',
@@ -32,7 +45,7 @@ const ALLOWED_TAGS = new Set(['p', 'div', 'br', 'b', 'strong', 'i', 'em', 'u', '
 const DROP_WITH_CONTENT = /<(script|style|iframe|object|embed|svg|math|template|noscript|head|title)\b[\s\S]*?<\/\1\s*>/gi
 
 // Allowlist sanitizer for the small set of tags the editor produces.
-// Only href (http/https/mailto or {{website}}) and text-align styles survive.
+// Only href (http/https/mailto, {{website}} or {{pass_link}}) and text-align styles survive.
 export function sanitizeHtml(html: string) {
   return String(html || '')
     .replace(/<!--[\s\S]*?-->/g, '')
@@ -47,7 +60,7 @@ export function sanitizeHtml(html: string) {
       while ((m = attrRe.exec(rawAttrs))) {
         const attr = m[1].toLowerCase()
         const value = (m[3] ?? m[4] ?? m[5] ?? '').trim()
-        if (attr === 'href' && name === 'a' && /^(https?:|mailto:|\{\{\s*website\s*\}\})/i.test(value)) attrs.push(`href="${escapeHtml(value)}"`)
+        if (attr === 'href' && name === 'a' && /^(https?:|mailto:|\{\{\s*(website|pass_link)\s*\}\})/i.test(value)) attrs.push(`href="${escapeHtml(value)}"`)
         if (attr === 'style') {
           const align = /text-align\s*:\s*(left|right|center|justify)/i.exec(value)
           if (align) attrs.push(`style="text-align:${align[1].toLowerCase()}"`)
@@ -86,6 +99,10 @@ export function templatesFromSettings(settings: any) {
       subject: s.email_attending_subject || DEFAULT_TEMPLATES.attending.subject,
       body: s.email_attending_body || DEFAULT_TEMPLATES.attending.body,
     },
+    pass: {
+      subject: s.email_pass_subject || DEFAULT_TEMPLATES.pass.subject,
+      body: s.email_pass_body || DEFAULT_TEMPLATES.pass.body,
+    },
     declined: {
       subject: s.email_declined_subject || DEFAULT_TEMPLATES.declined.subject,
       body: s.email_declined_body || DEFAULT_TEMPLATES.declined.body,
@@ -93,7 +110,8 @@ export function templatesFromSettings(settings: any) {
   }
 }
 
-export function renderEmail(template: { subject: string; body: string }, vars: EmailVars, settings: any) {
+// `trustedHtml` is appended after the guest content (used for the QR image); never pass user input.
+export function renderEmail(template: { subject: string; body: string }, vars: EmailVars, settings: any, trustedHtml = '') {
   const primary = isHex(settings?.primary_color) ? settings.primary_color : DEFAULT_PALETTE.primary
   const accent = isHex(settings?.accent_color) ? settings.accent_color : DEFAULT_PALETTE.accent
   const background = isHex(settings?.cream_color) ? settings.cream_color : DEFAULT_PALETTE.background
@@ -105,7 +123,7 @@ export function renderEmail(template: { subject: string; body: string }, vars: E
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-top:4px solid ${primary};">
 <tr><td style="padding:32px 36px 8px;text-align:center;font-family:Georgia,'Times New Roman',serif;font-size:28px;color:${primary};">${couple}</td></tr>
 <tr><td style="padding:0 36px;text-align:center;color:${accent};font-size:18px;">&#9670;</td></tr>
-<tr><td style="padding:20px 36px 36px;font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.65;color:#2b2b2b;">${content}</td></tr>
+<tr><td style="padding:20px 36px 36px;font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.65;color:#2b2b2b;">${content}${trustedHtml}</td></tr>
 </table></td></tr></table></body></html>`
   return { subject, html, text: htmlToText(content) }
 }

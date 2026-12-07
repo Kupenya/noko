@@ -6,7 +6,7 @@ import Modal from '@/components/Modal'
 type Guest = {
   id: number; name: string; email?: string; guests: number; checked_in: number; checked_in_at: string | null; checked_in_by: string | null
   own_category: string | null; own_table: string | null; seat_no: string | null; category: string | null; table_no: string | null
-  invitation_name: string | null; invitation_code: string | null
+  invitation_name: string | null; invitation_code: string | null; pass_sent_at?: string | null; has_pass?: boolean
 }
 
 export const categoryBadge = (category: string | null, categories: string[]) => {
@@ -25,6 +25,8 @@ export default function GuestList() {
   const [filterStatus, setFilterStatus] = useState<'all' | 'in' | 'out'>('all')
   const [message, setMessage] = useState<{ title: string; text: string } | null>(null)
   const [confirmRegen, setConfirmRegen] = useState(false)
+  const [sending, setSending] = useState<{ done: number; total: number; failed: string[] } | null>(null)
+  const [confirmSend, setConfirmSend] = useState<{ ids: number[]; label: string } | null>(null)
 
   const load = useCallback(async () => {
     const r = await fetch('/api/admin/guests', { cache: 'no-store' })
@@ -47,7 +49,37 @@ export default function GuestList() {
     if (await put({ id, ...patch })) load()
   }
 
-  const doorUrl = doorKey && typeof window !== 'undefined' ? `${window.location.origin}/door#key=${doorKey}` : ''
+  const doorUrl = typeof window !== 'undefined' ? `${window.location.origin}/door` : '/door'
+  const usherMessage = `Usher check-in: open ${doorUrl} on your phone and enter the code ${doorKey}. Please don't share this code.`
+
+  async function passAction(action: 'link' | 'reset', id: number) {
+    const r = await fetch('/api/admin/passes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, id }) })
+    const b = await r.json()
+    if (!r.ok) return setMessage({ title: 'Could not get pass', text: b.error || 'Please try again.' })
+    navigator.clipboard?.writeText(b.url)
+    setMessage(action === 'reset'
+      ? { title: 'Pass replaced', text: 'The old QR code no longer works. Send the new pass to the guest (the new link is copied).' }
+      : { title: 'Pass link copied', text: 'Paste it into WhatsApp or SMS for the guest. It opens their QR entry pass.' })
+    load()
+  }
+
+  // Send in small batches so a large guest list never hits a server time limit.
+  async function sendPasses(ids: number[]) {
+    setSending({ done: 0, total: ids.length, failed: [] })
+    const failed: string[] = []
+    for (let i = 0; i < ids.length; i += 5) {
+      const r = await fetch('/api/admin/passes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'send', ids: ids.slice(i, i + 5) }) })
+      const b = await r.json().catch(() => ({}))
+      if (!r.ok) { setSending(null); return setMessage({ title: 'Could not send passes', text: b.error || 'Please try again.' }) }
+      for (const res of b.results) if (!res.ok) failed.push(`${guests.find(g => g.id === res.id)?.name || res.id}: ${res.error}`)
+      setSending({ done: Math.min(i + 5, ids.length), total: ids.length, failed: [...failed] })
+    }
+    setSending(null)
+    await load()
+    setMessage({ title: failed.length ? 'Passes sent, with some problems' : 'Passes sent', text: failed.length ? `${ids.length - failed.length} sent. Not sent: ${failed.join('; ')}` : `${ids.length} guest${ids.length === 1 ? '' : 's'} received their QR entry pass by email.` })
+  }
+
+  const unsent = guests.filter(g => !g.pass_sent_at)
 
   const summary = useMemo(() => {
     const by: Record<string, { total: number; inside: number }> = {}
@@ -81,18 +113,18 @@ export default function GuestList() {
     <div>
       <div className="grid md:grid-cols-2 gap-4">
         <div className="bg-paper border border-primary/10 p-5 rounded-[4px]">
-          <p className="text-[10px] uppercase tracking-[0.24em] text-accent-dark">Usher check-in link</p>
+          <p className="text-[10px] uppercase tracking-[0.24em] text-accent-dark">Usher code</p>
           {doorKey ? <>
-            <p className="mt-2 text-sm text-muted">Send this to your ushers. Anyone with it can view the guest list and check people in, but cannot open the dashboard.</p>
-            <input readOnly className="inp mt-3 text-xs" value={doorUrl} onFocus={e => e.target.select()} />
+            <p className="mt-2 text-sm text-muted">Ushers open <b className="text-ink">{doorUrl}</b> and enter this code to scan passes and check guests in. It does not open the dashboard.</p>
+            <p className="mt-3 font-display text-4xl tracking-[0.12em] text-primary select-all">{doorKey}</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button className="btn !min-h-10" onClick={() => { navigator.clipboard?.writeText(doorUrl); setMessage({ title: 'Link copied', text: 'Share it with your ushers on WhatsApp or SMS.' }) }}>Copy link</button>
-              <button className="min-h-10 px-4 rounded-full border border-primary/15 text-xs" onClick={() => setConfirmRegen(true)}>New link</button>
+              <button className="btn !min-h-10" onClick={() => { navigator.clipboard?.writeText(usherMessage); setMessage({ title: 'Message copied', text: 'Paste it to your ushers privately (not in a group with guests).' }) }}>Copy message for ushers</button>
+              <button className="min-h-10 px-4 rounded-full border border-primary/15 text-xs" onClick={() => setConfirmRegen(true)}>New code</button>
               <button className="min-h-10 px-4 rounded-full border border-red-700/20 text-red-700 text-xs" onClick={async () => { const b = await put({ action: 'disable-door' }); if (b) setDoorKey(null) }}>Turn off</button>
             </div>
           </> : <>
-            <p className="mt-2 text-sm text-muted">Create a private link for ushers to check guests in at the door from their phones.</p>
-            <button className="btn mt-3" onClick={async () => { const b = await put({ action: 'regenerate-door-key' }); if (b) setDoorKey(b.doorKey) }}>Create usher link</button>
+            <p className="mt-2 text-sm text-muted">Create a private code so ushers can scan guests&apos; QR passes at the door from their phones.</p>
+            <button className="btn mt-3" onClick={async () => { const b = await put({ action: 'regenerate-door-key' }); if (b) setDoorKey(b.doorKey) }}>Create usher code</button>
           </>}
         </div>
         <div className="bg-paper border border-primary/10 p-5 rounded-[4px]">
@@ -101,6 +133,20 @@ export default function GuestList() {
           <input className="inp mt-3" value={categoryText} onChange={e => setCategoryText(e.target.value)} placeholder="VVIP, VIP, Family, Regular" />
           <button className="btn mt-3 !min-h-10" onClick={async () => { const b = await put({ action: 'categories', categories: categoryText }); if (b) { setCategories(b.categories); setMessage({ title: 'Categories saved', text: b.categories.join(', ') }) } }}>Save categories</button>
         </div>
+      </div>
+
+      <div className="mt-4 bg-paper border border-primary/10 p-5 rounded-[4px]">
+        <p className="text-[10px] uppercase tracking-[0.24em] text-accent-dark">QR entry passes</p>
+        <p className="mt-2 text-sm text-muted">Assign categories, tables and seats first, then send. Each guest gets an email with their QR code, category, table and seat. Ushers scan it at the door; a pass that is used twice shows up as “Already checked in”. Edit the email wording in the Emails tab.</p>
+        <p className="mt-2 text-sm text-ink">{guests.length - unsent.length} of {guests.length} guests have been sent a pass.</p>
+        {sending ? (
+          <div className="mt-3 max-w-md"><div className="h-2 rounded-full bg-soft overflow-hidden"><div className="h-full bg-primary transition-all" style={{ width: `${Math.round(sending.done / sending.total * 100)}%` }} /></div><p className="mt-1 text-xs text-muted">Sending {sending.done} of {sending.total}…</p></div>
+        ) : (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button className="btn !min-h-10" disabled={!unsent.length} onClick={() => setConfirmSend({ ids: unsent.map(g => g.id), label: `Send passes to ${unsent.length} guest${unsent.length === 1 ? '' : 's'} who have not had one?` })}>Send to {unsent.length} new guest{unsent.length === 1 ? '' : 's'}</button>
+            <button className="min-h-10 px-4 rounded-full border border-primary/15 text-xs" disabled={!guests.length} onClick={() => setConfirmSend({ ids: guests.map(g => g.id), label: `Resend passes to all ${guests.length} guests? Use this after changing tables or seats.` })}>Resend to everyone</button>
+          </div>
+        )}
       </div>
 
       <div className="mt-6 grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -121,9 +167,9 @@ export default function GuestList() {
       </div>
 
       <div className="mt-4 overflow-x-auto bg-paper border border-primary/10 rounded-[4px]">
-        <table className="w-full text-sm min-w-[860px]">
+        <table className="w-full text-sm min-w-[980px]">
           <thead><tr className="text-left text-[10px] uppercase tracking-[0.12em] text-muted border-b border-primary/10">
-            <th className="p-3 font-normal">Guest</th><th className="p-3 font-normal">Invitation</th><th className="p-3 font-normal">Category</th><th className="p-3 font-normal">Table</th><th className="p-3 font-normal">Seat</th><th className="p-3 font-normal">Arrived</th>
+            <th className="p-3 font-normal">Guest</th><th className="p-3 font-normal">Invitation</th><th className="p-3 font-normal">Category</th><th className="p-3 font-normal">Table</th><th className="p-3 font-normal">Seat</th><th className="p-3 font-normal">Arrived</th><th className="p-3 font-normal">Pass</th>
           </tr></thead>
           <tbody>
             {shown.map(g => (
@@ -146,6 +192,14 @@ export default function GuestList() {
                   </div>
                   {g.checked_in_at && <p className="mt-1 text-[11px] text-muted">{new Date(g.checked_in_at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}{g.checked_in_by ? ` · ${g.checked_in_by}` : ''}</p>}
                 </td>
+                <td className="p-3">
+                  <p className={`text-xs ${g.pass_sent_at ? 'text-primary' : 'text-muted'}`}>{g.pass_sent_at ? `Sent ${new Date(g.pass_sent_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : 'Not sent'}</p>
+                  <div className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-[11px]">
+                    <button className="underline text-primary" onClick={() => sendPasses([g.id])}>{g.pass_sent_at ? 'Resend' : 'Email'}</button>
+                    <button className="underline text-primary" onClick={() => passAction('link', g.id)}>Copy link</button>
+                    {g.has_pass && <button className="underline text-red-700" onClick={() => passAction('reset', g.id)} title="Use if a pass was leaked: the old QR stops working">Replace</button>}
+                  </div>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -153,7 +207,8 @@ export default function GuestList() {
         {!shown.length && <p className="text-center text-sm text-muted py-10">{guests.length ? 'No guests match these filters.' : 'Guests appear here once they RSVP as attending.'}</p>}
       </div>
 
-      {confirmRegen && <Modal open title="Create a new usher link?" message="The current link will stop working immediately. Send the new one to your ushers." confirmLabel="Create new link" danger onConfirm={async () => { setConfirmRegen(false); const b = await put({ action: 'regenerate-door-key' }); if (b) setDoorKey(b.doorKey) }} onClose={() => setConfirmRegen(false)} />}
+      {confirmSend && <Modal open title="Send entry passes" message={confirmSend.label} confirmLabel="Send" onConfirm={() => { const ids = confirmSend.ids; setConfirmSend(null); sendPasses(ids) }} onClose={() => setConfirmSend(null)} />}
+      {confirmRegen && <Modal open title="Create a new usher code?" message="The current code stops working immediately and ushers are signed out. Send the new code to your ushers." confirmLabel="Create new code" danger onConfirm={async () => { setConfirmRegen(false); const b = await put({ action: 'regenerate-door-key' }); if (b) setDoorKey(b.doorKey) }} onClose={() => setConfirmRegen(false)} />}
       {message && <Modal open title={message.title} message={message.text} confirmLabel="Done" onClose={() => setMessage(null)} />}
     </div>
   )
