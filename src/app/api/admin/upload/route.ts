@@ -21,8 +21,8 @@ export async function POST(req: Request) {
   const isAudio = file.type.startsWith('audio/')
   if (!isImage && !isAudio) return NextResponse.json({ error: 'Choose an image or audio file.' }, { status: 400 })
 
-  const maxBytes = isAudio ? 30 * 1024 * 1024 : 4 * 1024 * 1024
-  if (file.size > maxBytes) return NextResponse.json({ error: isAudio ? 'Audio files must be 30 MB or smaller.' : 'Images must be 4 MB or smaller.' }, { status: 400 })
+  const maxBytes = isAudio ? 30 * 1024 * 1024 : 10 * 1024 * 1024
+  if (file.size > maxBytes) return NextResponse.json({ error: isAudio ? 'Audio files must be 30 MB or smaller.' : 'Images must be 10 MB or smaller.' }, { status: 400 })
 
   if (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET) {
     try {
