@@ -38,7 +38,7 @@ export function verifySession(token: string | undefined) {
 // A valid cookie is not enough: the admin must still exist, so removing an admin
 // signs them out everywhere immediately.
 export async function getAdminEmail() {
-  const email = verifySession(cookies().get(COOKIE_NAME)?.value)
+  const email = verifySession((await cookies()).get(COOKIE_NAME)?.value)
   if (!email) return null
   const result = await query('select 1 from admins where email=$1', [email])
   return result.rows.length ? email : null

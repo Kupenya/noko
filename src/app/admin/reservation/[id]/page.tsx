@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { use, useEffect, useState } from 'react'
 
-export default function ReservationAction({ params }: { params: { id: string } }) {
+export default function ReservationAction({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
+  const params = use(paramsPromise)
   const [token, setToken] = useState<string | null>(null)
   const [r, setR] = useState<any>(null)
   const [error, setError] = useState('')

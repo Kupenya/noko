@@ -2,9 +2,9 @@ import { NextResponse } from 'next/server'
 import { readFile } from 'fs/promises'
 import path from 'path'
 
-export async function GET(_req: Request, { params }: { params: { filename: string } }) {
+export async function GET(_req: Request, { params }: { params: Promise<{ filename: string }> }) {
   try {
-    const filename = path.basename(params.filename)
+    const filename = path.basename((await params).filename)
     const file = await readFile(path.join(process.cwd(), 'public', 'uploads', filename))
     const extension = path.extname(filename).toLowerCase()
     const contentType = extension === '.png' ? 'image/png'
