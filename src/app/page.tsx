@@ -6,6 +6,7 @@ import MobileNav from '@/components/MobileNav'
 import UnlockInvite from '@/components/UnlockInvite'
 import { currentInvitation } from '@/lib/invite'
 import { getAdminEmail } from '@/lib/auth'
+import { richTextHtml } from '@/lib/richText'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
@@ -116,7 +117,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         if (section.kind === 'registry') return <Section key="registry" id="registry" title={section.title} tint={tint}><Registry items={itemRows || []} reservations={reservationRows || []} settings={registrySettings} /></Section>
         if (section.kind === 'gallery') return galleryRows.length ? <Section key="gallery" id="gallery" title={section.title} tint={tint}><div className="columns-2 md:columns-3 gap-3">{galleryRows.map((g: any) => <img key={g.id} src={g.image} alt={g.caption || ''} className="mb-3 rounded-md w-full" />)}</div></Section> : null
         if (section.kind === 'faq') return faqRows.length ? <Section key="faq" id="faq" title={section.title} tint={tint}><div className="max-w-2xl mx-auto space-y-3">{faqRows.map((f: any) => <details key={f.id} className="bg-paper p-4 rounded-md"><summary className="cursor-pointer font-medium">{f.question}</summary><p className="mt-2">{f.answer}</p></details>)}</div></Section> : null
-        return <Section key={`custom-${section.id}`} id={`custom-${section.id}`} title={section.title} tint={tint}><div className="max-w-3xl mx-auto">{section.image && <img src={section.image} alt={section.title} className="w-full max-h-[420px] object-cover rounded-md mb-8" />}<p className="text-center leading-8 whitespace-pre-line">{section.body}</p></div></Section>
+        return <Section key={`custom-${section.id}`} id={`custom-${section.id}`} title={section.title} tint={tint}><div className="max-w-3xl mx-auto">{section.image && <img src={section.image} alt={section.title} className="w-full max-h-[420px] object-cover rounded-md mb-8" />}<div className="rich-text leading-8 text-center [&_ul]:text-left [&_ol]:text-left [&_ul]:inline-block [&_ol]:inline-block" dangerouslySetInnerHTML={{ __html: richTextHtml(section.body) }} /></div></Section>
       })}
 
       <WeddingMusic url={set.music_url} />
