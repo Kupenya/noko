@@ -22,7 +22,7 @@ function makeTransport() {
 
 export const emailConfigured = () => !!process.env.SMTP_USER
 
-export async function sendMail(to: string, message: { subject: string; html: string; text: string }) {
+export async function sendMail(to: string, message: { subject: string; html: string; text: string; attachments?: any[] }) {
   if (!emailConfigured()) throw new Error('Email is not configured. Set SMTP_USER and SMTP_PASS in the environment.')
   await makeTransport().sendMail({ from: process.env.SMTP_FROM || process.env.SMTP_USER, to, ...message })
 }

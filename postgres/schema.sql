@@ -143,3 +143,10 @@ alter table rsvps add column if not exists checked_in_at timestamptz;
 alter table rsvps add column if not exists checked_in_by text;
 
 alter table reservations add column if not exists invitation_id bigint references invitations(id) on delete set null;
+
+-- Phase 3: QR entry passes
+alter table rsvps add column if not exists pass_token text;
+alter table rsvps add column if not exists pass_sent_at timestamptz;
+create unique index if not exists rsvps_pass_token_idx on rsvps(pass_token) where pass_token is not null;
+alter table site_settings add column if not exists email_pass_subject text;
+alter table site_settings add column if not exists email_pass_body text;

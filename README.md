@@ -75,6 +75,10 @@ Each couple gets its own deployment and its own PostgreSQL database. Per deploym
 
 In the dashboard, each couple can then set their **Theme** (colours, fonts, suggested looks), **Emails**, browser-tab icon and link-preview image (**Settings**), and invite co-admins (**Admins**).
 
-## 8. Door check-in
+## 8. QR entry passes and door check-in
 
-In **Guest List**, assign categories (VVIP, VIP, …), tables and seats (or set them on the invitation so everyone on that code inherits them), then **Create usher link** and send it to the ushers. It opens `/door` on their phones: search, filter by category, and check guests in. It shows no emails or phone numbers and gives no dashboard access. **New link** immediately disables the old one.
+1. In **Guest List**, set categories (VVIP, VIP, …), tables and seats. You can set them on the invitation so everyone on that code inherits them.
+2. Click **Send to new guests**. Each attending guest gets an email with their QR code, category, table and seat, plus a link to their pass page (`/pass/…`). **Copy link** gives a pass link to send on WhatsApp. **Replace** cancels a leaked pass and issues a new one. Edit the wording under **Emails → Entry pass**.
+3. Click **Create usher code** and send the code to your ushers privately. Ushers open `/door`, enter the code, and tap **Scan pass**. The page shows how many guests are expected, have arrived and are still to come. A pass scanned a second time shows a red **Already checked in**. Ushers can search by name for guests without a pass.
+
+Ushers never see emails or phone numbers and cannot open the dashboard. **New code** signs out every usher immediately. The camera scanner needs HTTPS, which hosted sites already have.

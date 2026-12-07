@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server'
-import { randomBytes } from 'crypto'
 import { getAdminEmail } from '@/lib/auth'
 import { query } from '@/lib/postgres'
-import { guestCategories, listGuests, setCheckedIn } from '@/lib/guests'
+import { guestCategories, listGuests, newDoorCode, setCheckedIn } from '@/lib/guests'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,7 +22,7 @@ export async function PUT(req: Request) {
   const clean = (v: any) => (v === undefined ? undefined : String(v ?? '').trim().slice(0, 40) || null)
 
   if (body.action === 'regenerate-door-key') {
-    const key = randomBytes(18).toString('base64url')
+    const key = newDoorCode()
     await query('update site_settings set door_key=$1 where id=1', [key])
     return NextResponse.json({ doorKey: key })
   }

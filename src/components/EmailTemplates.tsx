@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import Modal from '@/components/Modal'
 import RichTextEditor from '@/components/RichTextEditor'
-import { DEFAULT_TEMPLATES, PLACEHOLDERS, renderEmail, templatesFromSettings } from '@/lib/emailTemplate'
+import { DEFAULT_TEMPLATES, PASS_PLACEHOLDERS, PLACEHOLDERS, renderEmail, templatesFromSettings } from '@/lib/emailTemplate'
 
-type Kind = 'attending' | 'declined'
+type Kind = 'attending' | 'declined' | 'pass'
+const KIND_LABEL: Record<Kind, string> = { attending: 'Guest accepts', declined: 'Guest declines', pass: 'Entry pass' }
+const QR_PREVIEW = '<p style="text-align:center;margin:24px 0 8px;"><span style="display:inline-block;width:200px;height:200px;line-height:200px;border:2px dashed #bbb;color:#999;font-family:Arial;font-size:13px;">QR code appears here</span></p>'
 type Templates = Record<Kind, { subject: string; body: string }>
 
 export default function EmailTemplates() {
@@ -38,10 +40,11 @@ export default function EmailTemplates() {
   const preview = useMemo(() => {
     const vars = {
       name: 'Ada Example', guests: kind === 'declined' ? '0' : '2', invitation: 'The Example Family',
+      category: 'VIP', table: '4', seat: '12', pass_link: `${env?.website || 'https://your-wedding-site.com'}/pass/example`,
       couple: settings?.couple_names || 'The Couple', date: settings?.wedding_date ? String(settings.wedding_date).slice(0, 10) : '',
       venue: settings?.venue || '', website: env?.website || 'https://your-wedding-site.com',
     }
-    return renderEmail(current, vars, settings || {})
+    return renderEmail(current, vars, settings || {}, kind === 'pass' ? QR_PREVIEW : '')
   }, [current, kind, settings, env])
 
   async function save() {
@@ -52,6 +55,7 @@ export default function EmailTemplates() {
         email_enabled: enabled, notify_email: notifyEmail.trim() || null,
         email_attending_subject: templates.attending.subject, email_attending_body: templates.attending.body,
         email_declined_subject: templates.declined.subject, email_declined_body: templates.declined.body,
+        email_pass_subject: templates.pass.subject, email_pass_body: templates.pass.body,
       } }),
     })
     setBusy(false)
@@ -78,9 +82,9 @@ export default function EmailTemplates() {
       <div className="bg-paper border border-primary/10 p-5 md:p-6 rounded-[4px]">
         <div className="flex flex-wrap items-center gap-3 justify-between">
           <div className="inline-flex rounded-full border border-primary/15 p-1">
-            {(['attending', 'declined'] as Kind[]).map(k => (
+            {(['attending', 'declined', 'pass'] as Kind[]).map(k => (
               <button key={k} type="button" onClick={() => setKind(k)} className={`px-4 py-2 rounded-full text-xs uppercase tracking-[0.12em] transition-colors ${kind === k ? 'bg-primary text-white' : 'text-muted hover:text-primary'}`}>
-                {k === 'attending' ? 'Guest accepts' : 'Guest declines'}
+                {KIND_LABEL[k]}
               </button>
             ))}
           </div>
@@ -92,7 +96,7 @@ export default function EmailTemplates() {
         </label>
         <div className="mt-5">
           <span className="text-xs text-muted">Message</span>
-          <div className="mt-2"><RichTextEditor key={kind} value={current.body} onChange={body => setCurrent({ body })} placeholders={PLACEHOLDERS} /></div>
+          <div className="mt-2"><RichTextEditor key={kind} value={current.body} onChange={body => setCurrent({ body })} placeholders={kind === 'pass' ? PASS_PLACEHOLDERS : PLACEHOLDERS} /></div>
           <p className="mt-2 text-xs text-muted">Words in {'{{double braces}}'} are replaced for each guest, e.g. {'{{name}}'} becomes the name they RSVP&apos;d with.</p>
         </div>
 
