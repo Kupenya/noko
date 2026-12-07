@@ -4,9 +4,10 @@ import { guestByPassToken, passUrl, qrSvg } from '@/lib/passes'
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Your entry pass', robots: { index: false, follow: false } }
 
-export default async function PassPage({ params }: { params: { token: string } }) {
+export default async function PassPage({ params }: { params: Promise<{ token: string }> }) {
+  const { token } = await params
   const [guest, settings] = await Promise.all([
-    guestByPassToken(params.token),
+    guestByPassToken(token),
     query('select couple_names, wedding_date, venue from site_settings where id=1').then(r => r.rows[0] || {}),
   ])
 
