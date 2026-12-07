@@ -40,7 +40,7 @@ export async function notifyReservation(id: number) {
 <b>Time:</b> ${esc(new Date(r.created_at).toLocaleString('en-GB'))}</p>
 <p><a href="${reservationActionUrl(id)}">Confirm or remove this reservation</a></p>`
     const message = renderEmail({ subject: `Gift reserved: ${r.item_name} by ${r.guest_name || r.display_name}`, body }, { couple: settings.couple_names || 'Your wedding' }, settings)
-    await sendMail(to.join(','), message)
+    await sendMail(to.join(','), message, 'gift-alert')
   } catch (error) {
     console.error('Reservation notification failed:', error)
   }

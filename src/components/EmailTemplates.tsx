@@ -19,6 +19,8 @@ export default function EmailTemplates() {
   const [env, setEnv] = useState<{ configured: boolean; adminEmail: string; website: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ title: string; text: string } | null>(null)
+  const [log, setLog] = useState<any[]>([])
+  const loadLog = async () => { const r = await fetch('/api/admin/email-log', { cache: 'no-store' }); if (r.ok) setLog((await r.json()).rows || []) }
 
   useEffect(() => {
     ;(async () => {
@@ -31,6 +33,7 @@ export default function EmailTemplates() {
         setNotifyEmail(row.notify_email || '')
       }
       if (e.ok) setEnv(await e.json())
+      loadLog()
     })()
   }, [])
 
@@ -66,6 +69,7 @@ export default function EmailTemplates() {
     setBusy(true)
     const r = await fetch('/api/admin/email-test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, ...current }) })
     const b = await r.json(); setBusy(false)
+    loadLog()
     setMessage(r.ok ? { title: 'Test email sent', text: `Check ${b.sentTo} (and the spam folder).` } : { title: 'Test email failed', text: b.error || 'Please check the email settings.' })
   }
 
@@ -118,6 +122,31 @@ export default function EmailTemplates() {
         <p className="text-[10px] uppercase tracking-[0.24em] text-accent-dark mb-2">Preview</p>
         <p className="text-sm text-ink mb-3"><span className="text-muted">Subject:</span> {preview.subject}</p>
         <iframe title="Email preview" className="w-full h-[520px] rounded-[4px] border border-primary/10 bg-white" sandbox="" srcDoc={preview.html} />
+      </div>
+
+      <div className="mt-8">
+        <div className="flex items-center justify-between">
+          <p className="text-[10px] uppercase tracking-[0.24em] text-accent-dark">Delivery log</p>
+          <button type="button" className="text-xs text-primary underline" onClick={loadLog}>Refresh</button>
+        </div>
+        <p className="mt-1 text-sm text-muted">Every email the site sends. “Sent” means Gmail accepted it; if the guest still cannot find it, it is in their Spam/Promotions or inside an earlier conversation.</p>
+        <div className="mt-3 overflow-x-auto bg-paper border border-primary/10 rounded-[4px]">
+          <table className="w-full text-sm min-w-[760px]">
+            <thead><tr className="text-left text-[10px] uppercase tracking-[0.12em] text-muted border-b border-primary/10"><th className="p-3 font-normal">When</th><th className="p-3 font-normal">Type</th><th className="p-3 font-normal">To</th><th className="p-3 font-normal">Subject</th><th className="p-3 font-normal">Result</th></tr></thead>
+            <tbody>
+              {log.map(row => (
+                <tr key={row.id} className="border-t border-primary/10 align-top">
+                  <td className="p-3 whitespace-nowrap text-muted">{new Date(row.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
+                  <td className="p-3 whitespace-nowrap">{row.kind}</td>
+                  <td className="p-3 break-all">{row.recipient}</td>
+                  <td className="p-3">{row.subject}</td>
+                  <td className="p-3"><span className={row.status === 'sent' ? 'text-primary font-bold' : 'text-red-700 font-bold'}>{row.status === 'sent' ? 'Sent' : 'Failed'}</span><p className="text-[11px] text-muted break-all">{row.detail}</p></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {!log.length && <p className="text-center text-sm text-muted py-8">No emails sent yet.</p>}
+        </div>
       </div>
 
       {message && <Modal open title={message.title} message={message.text} confirmLabel="Done" onClose={() => setMessage(null)} />}

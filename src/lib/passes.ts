@@ -24,12 +24,13 @@ export async function ensurePassToken(id: number): Promise<string | null> {
 }
 
 export async function resetPassToken(id: number) {
-  const result = await query('update rsvps set pass_token = $2, pass_sent_at = null where id = $1 and attending returning pass_token', [id, newToken()])
+  const result = await query('update rsvps set pass_token = $2, pass_sent_at = null, pass_reissued_at = now() where id = $1 and attending returning pass_token', [id, newToken()])
   return result.rows[0]?.pass_token || null
 }
 
 const GUEST_SELECT = `
   select r.id, r.name, r.email, r.guests, r.checked_in, r.checked_in_at, r.checked_in_by, r.seat_no, r.pass_token,
+    r.pass_send_count, r.pass_reissued_at,
     coalesce(nullif(r.category,''), nullif(i.category,'')) as category,
     coalesce(nullif(r.table_no,''), nullif(i.table_no,'')) as table_no,
     i.household_name as invitation_name
@@ -56,8 +57,18 @@ export async function sendPass(id: number) {
     seat: guest.seat_no || 'To be confirmed',
     pass_link: url,
   }
-  const qr = `<p style="text-align:center;margin:24px 0 8px;"><img src="cid:entrypass" width="240" height="240" alt="Your entry QR code" style="display:inline-block;border:8px solid #ffffff;"></p>`
+  // A repeat send must not look like a duplicate: Gmail threads identical subjects and hides
+  // repeated content, so resends get a distinct subject and a visible notice.
+  const copy = Number(guest.pass_send_count || 0) + 1
+  const replaced = !!guest.pass_reissued_at
+  const notice = copy > 1
+    ? `<p style="margin:24px 0 0;padding:12px 14px;background:#fff6e0;border-left:4px solid #d4a017;font-size:14px;">${replaced
+      ? '<b>This pass replaces the one we sent you earlier.</b> The old QR code no longer works. Please use this one.'
+      : '<b>This is an updated copy of your entry pass.</b> Please use this one.'}</p>`
+    : ''
+  const qr = `${notice}<p style="text-align:center;margin:24px 0 8px;"><img src="cid:entrypass" width="240" height="240" alt="Your entry QR code" style="display:inline-block;border:8px solid #ffffff;"></p>`
   const message = renderEmail(templatesFromSettings(settings).pass, vars, settings, qr)
-  await sendMail(guest.email, { ...message, attachments: [{ filename: 'entry-pass.png', content: await qrPng(url), cid: 'entrypass' }] })
-  await query('update rsvps set pass_sent_at = now() where id = $1', [id])
+  if (copy > 1) message.subject = `Updated: ${message.subject} (copy ${copy})`
+  await sendMail(guest.email, { ...message, attachments: [{ filename: 'entry-pass.png', content: await qrPng(url), cid: 'entrypass' }] }, 'entry-pass')
+  await query('update rsvps set pass_sent_at = now(), pass_send_count = pass_send_count + 1, pass_reissued_at = null where id = $1', [id])
 }

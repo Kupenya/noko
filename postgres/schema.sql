@@ -150,3 +150,18 @@ alter table rsvps add column if not exists pass_sent_at timestamptz;
 create unique index if not exists rsvps_pass_token_idx on rsvps(pass_token) where pass_token is not null;
 alter table site_settings add column if not exists email_pass_subject text;
 alter table site_settings add column if not exists email_pass_body text;
+-- Count sends and mark replaced passes so resent emails get a distinct subject and notice.
+alter table rsvps add column if not exists pass_send_count int not null default 0;
+alter table rsvps add column if not exists pass_reissued_at timestamptz;
+
+-- Delivery log: every email the site tries to send, with the mail server's answer.
+create table if not exists email_log (
+  id bigint generated always as identity primary key,
+  kind text not null,
+  recipient text not null,
+  subject text not null,
+  status text not null check (status in ('sent','failed')),
+  detail text,
+  created_at timestamptz not null default now()
+);
+create index if not exists email_log_created_idx on email_log(created_at desc);
