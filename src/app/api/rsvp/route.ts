@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { withTransaction } from '@/lib/postgres'
 import { sendRsvpConfirmation } from '@/lib/email'
-import { fullMessage, invitationProblem, seatsClaimed } from '@/lib/invitations'
+import { fullMessage, invitationProblem, seatsClaimed, tooManyMessage } from '@/lib/invitations'
 
 export const runtime = 'nodejs'
 
@@ -30,9 +30,9 @@ export async function POST(req: Request) {
       if (problem) throw new RsvpError(problem.error, problem.status)
 
       const remaining = invitation.allowed_guests - (await seatsClaimed(client, invitation.id))
-      if (remaining <= 0) throw new RsvpError(fullMessage(invitation.allowed_guests), 409)
+      if (remaining <= 0) throw new RsvpError(fullMessage(), 409)
       if (attending && requested > remaining) {
-        throw new RsvpError(`Only ${remaining} seat${remaining === 1 ? '' : 's'} remain on this invitation. Reduce the number of guests or contact the couple.`, 409)
+        throw new RsvpError(tooManyMessage(), 409)
       }
 
       const inserted = await client.query(`

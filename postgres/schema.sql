@@ -120,3 +120,26 @@ alter table site_settings add column if not exists email_attending_subject text;
 alter table site_settings add column if not exists email_attending_body text;
 alter table site_settings add column if not exists email_declined_subject text;
 alter table site_settings add column if not exists email_declined_body text;
+
+-- Phase 2: door check-in, branding, reservation alerts
+alter table site_settings add column if not exists font_display text;
+alter table site_settings add column if not exists font_body text;
+alter table site_settings add column if not exists favicon text;
+alter table site_settings add column if not exists share_image text;
+alter table site_settings add column if not exists share_description text;
+alter table site_settings add column if not exists notify_email text;
+alter table site_settings add column if not exists door_key text;
+alter table site_settings add column if not exists guest_categories text not null default 'VVIP,VIP,Regular';
+
+-- Seating defaults on the invitation; each RSVP inherits them unless overridden.
+alter table invitations add column if not exists category text;
+alter table invitations add column if not exists table_no text;
+
+alter table rsvps add column if not exists category text;
+alter table rsvps add column if not exists table_no text;
+alter table rsvps add column if not exists seat_no text;
+alter table rsvps add column if not exists checked_in int not null default 0;
+alter table rsvps add column if not exists checked_in_at timestamptz;
+alter table rsvps add column if not exists checked_in_by text;
+
+alter table reservations add column if not exists invitation_id bigint references invitations(id) on delete set null;

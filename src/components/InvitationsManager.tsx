@@ -19,10 +19,13 @@ export default function InvitationsManager() {
   const [phone, setPhone] = useState('')
   const [allowedGuests, setAllowedGuests] = useState(1)
   const [expiresAt, setExpiresAt] = useState('')
+  const [category, setCategory] = useState('')
+  const [tableNo, setTableNo] = useState('')
+  const [categories, setCategories] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [search, setSearch] = useState('')
   const [expanded, setExpanded] = useState<Record<number, boolean>>({})
-  const [editingSeats, setEditingSeats] = useState<{ id: number; value: number } | null>(null)
+  const [editing, setEditing] = useState<{ id: number; seats: number; category: string; tableNo: string } | null>(null)
   const [message, setMessage] = useState<{ title: string; text: string } | null>(null)
 
   async function load() {
@@ -30,19 +33,22 @@ export default function InvitationsManager() {
     if (r.ok) setRows((await r.json()).rows || [])
   }
 
-  useEffect(() => { load() }, [])
+  useEffect(() => {
+    load()
+    fetch('/api/admin/guests').then(r => r.ok ? r.json() : null).then(b => b && setCategories(b.categories || []))
+  }, [])
 
   async function createInvitation() {
     setBusy(true)
-    const r = await fetch('/api/admin/invitations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ householdName, email, phone, allowedGuests, expiresAt: expiresAt || null }) })
+    const r = await fetch('/api/admin/invitations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ householdName, email, phone, allowedGuests, expiresAt: expiresAt || null, category, tableNo }) })
     const b = await r.json(); setBusy(false)
     if (!r.ok) return setMessage({ title: 'Could not create invitation', text: b.error || 'Please try again.' })
-    setHouseholdName(''); setEmail(''); setPhone(''); setAllowedGuests(1); setExpiresAt('')
+    setHouseholdName(''); setEmail(''); setPhone(''); setAllowedGuests(1); setExpiresAt(''); setCategory(''); setTableNo('')
     await load()
     setMessage({ title: 'Invitation created', text: `Unique code: ${b.invitation.code} (${b.invitation.allowed_guests} seat${b.invitation.allowed_guests > 1 ? 's' : ''})` })
   }
 
-  async function update(id: number, data: { status?: string; allowedGuests?: number }) {
+  async function update(id: number, data: { status?: string; allowedGuests?: number; category?: string; tableNo?: string }) {
     const r = await fetch('/api/admin/invitations', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, ...data }) })
     if (!r.ok) setMessage({ title: 'Could not update invitation', text: (await r.json()).error || 'Please try again.' })
     await load()
@@ -99,6 +105,8 @@ export default function InvitationsManager() {
           <label><span className="text-xs text-muted">Seats (how many people can use this code)</span><input className="inp mt-2" type="number" min={1} max={1000} value={allowedGuests} onChange={e => setAllowedGuests(Number(e.target.value))} /></label>
           <label><span className="text-xs text-muted">Email (optional)</span><input className="inp mt-2" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="guest@example.com" /></label>
           <label><span className="text-xs text-muted">WhatsApp number (optional)</span><input className="inp mt-2" value={phone} onChange={e => setPhone(e.target.value)} placeholder="2348012345678" /></label>
+          <label><span className="text-xs text-muted">Guest category (applies to everyone on this code)</span><select className="inp mt-2" value={category} onChange={e => setCategory(e.target.value)}><option value="">Not set</option>{categories.map(c => <option key={c}>{c}</option>)}</select></label>
+          <label><span className="text-xs text-muted">Table (optional)</span><input className="inp mt-2" value={tableNo} onChange={e => setTableNo(e.target.value)} placeholder="e.g. 4 or High table" /></label>
           <label className="md:col-span-2"><span className="text-xs text-muted">RSVP deadline (optional)</span><input className="inp mt-2" type="date" value={expiresAt} onChange={e => setExpiresAt(e.target.value)} /></label>
         </div>
         <button className="btn mt-5" disabled={busy} onClick={createInvitation}>{busy ? 'Creating…' : 'Generate invitation'}</button>
@@ -124,7 +132,7 @@ export default function InvitationsManager() {
                     <p className="font-display text-xl text-primary">{row.household_name}</p>
                     <span className={`px-2 py-0.5 rounded-full text-[10px] uppercase tracking-[0.12em] ${status.cls}`}>{status.label}</span>
                   </div>
-                  <p className="mt-1 text-xs uppercase tracking-[0.16em] text-accent-dark">Code {row.code}</p>
+                  <p className="mt-1 text-xs uppercase tracking-[0.16em] text-accent-dark">Code {row.code}{row.category ? ` · ${row.category}` : ''}{row.table_no ? ` · Table ${row.table_no}` : ''}</p>
                   <div className="mt-3 max-w-md">
                     <div className="h-2 rounded-full bg-soft overflow-hidden"><div className="h-full bg-primary" style={{ width: `${pct}%` }} /></div>
                     <p className="mt-1.5 text-xs text-muted"><b className="text-ink">{claimed}</b> claimed · <b className="text-ink">{unclaimed}</b> unclaimed · {row.allowed_guests} seat{row.allowed_guests > 1 ? 's' : ''} total</p>
@@ -133,20 +141,21 @@ export default function InvitationsManager() {
                 <div className="flex gap-2 flex-wrap">
                   <button className="min-h-10 px-4 rounded-full border border-primary/15 text-xs" onClick={() => { navigator.clipboard?.writeText(invitationUrl(row.code)); setMessage({ title: 'Link copied', text: 'The personalized invitation link is ready to send.' }) }}>Copy link</button>
                   {row.phone && <button className="min-h-10 px-4 rounded-full bg-primary text-white text-xs" onClick={() => share(row)}>WhatsApp</button>}
-                  <button className="min-h-10 px-4 rounded-full border border-primary/15 text-xs" onClick={() => setEditingSeats({ id: row.id, value: row.allowed_guests })}>Edit seats</button>
+                  <button className="min-h-10 px-4 rounded-full border border-primary/15 text-xs" onClick={() => setEditing({ id: row.id, seats: row.allowed_guests, category: row.category || '', tableNo: row.table_no || '' })}>Edit</button>
                   {row.status === 'revoked'
                     ? <button className="min-h-10 px-4 rounded-full border border-primary/15 text-xs" onClick={() => update(row.id, { status: 'active' })}>Reactivate</button>
                     : <button className="min-h-10 px-4 rounded-full border border-red-700/20 text-red-700 text-xs" onClick={() => update(row.id, { status: 'revoked' })}>Revoke</button>}
                 </div>
               </div>
 
-              {editingSeats?.id === row.id && (
-                <div className="mt-4 flex flex-wrap items-center gap-2 bg-soft p-3 rounded-[4px]">
-                  <span className="text-xs text-muted">Seats on this code</span>
-                  <input className="inp !w-28 !py-2" type="number" min={1} max={1000} value={editingSeats.value} onChange={e => setEditingSeats({ id: row.id, value: Number(e.target.value) })} />
-                  <button className="min-h-9 px-4 rounded-full bg-primary text-white text-xs" onClick={async () => { await update(row.id, { allowedGuests: editingSeats.value }); setEditingSeats(null) }}>Save</button>
-                  <button className="min-h-9 px-3 text-xs text-muted underline" onClick={() => setEditingSeats(null)}>Cancel</button>
-                  {editingSeats.value < claimed && <span className="text-xs text-red-700">{claimed} seats are already claimed; existing RSVPs are kept.</span>}
+              {editing?.id === row.id && (
+                <div className="mt-4 flex flex-wrap items-end gap-3 bg-soft p-3 rounded-[4px]">
+                  <label className="text-xs text-muted">Seats<input className="inp !w-24 !py-2 mt-1" type="number" min={1} max={1000} value={editing.seats} onChange={e => setEditing({ ...editing, seats: Number(e.target.value) })} /></label>
+                  <label className="text-xs text-muted">Category<select className="inp !w-36 !py-2 mt-1" value={editing.category} onChange={e => setEditing({ ...editing, category: e.target.value })}><option value="">Not set</option>{categories.map(c => <option key={c}>{c}</option>)}</select></label>
+                  <label className="text-xs text-muted">Table<input className="inp !w-28 !py-2 mt-1" value={editing.tableNo} onChange={e => setEditing({ ...editing, tableNo: e.target.value })} /></label>
+                  <button className="min-h-9 px-4 rounded-full bg-primary text-white text-xs" onClick={async () => { await update(row.id, { allowedGuests: editing.seats, category: editing.category, tableNo: editing.tableNo }); setEditing(null) }}>Save</button>
+                  <button className="min-h-9 px-3 text-xs text-muted underline" onClick={() => setEditing(null)}>Cancel</button>
+                  {editing.seats < claimed && <span className="w-full text-xs text-red-700">{claimed} seats are already claimed; existing RSVPs are kept.</span>}
                 </div>
               )}
 

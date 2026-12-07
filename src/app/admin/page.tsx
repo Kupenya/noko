@@ -5,6 +5,8 @@ import SectionManager from '@/components/SectionManager'
 import InvitationsManager from '@/components/InvitationsManager'
 import ThemeManager from '@/components/ThemeManager'
 import EmailTemplates from '@/components/EmailTemplates'
+import GuestList from '@/components/GuestList'
+import AdminsManager from '@/components/AdminsManager'
 
 const T: Col['type'] = 'text'
 const tabs: Record<string, { cols: Col[]; single?: boolean; noAdd?: boolean; csv?: boolean }> = {
@@ -12,7 +14,10 @@ const tabs: Record<string, { cols: Col[]; single?: boolean; noAdd?: boolean; csv
     { key: 'couple_names', label: 'Couple names' }, { key: 'tagline', label: 'Tagline' }, { key: 'wedding_date', label: 'Wedding date', type: 'date' },
     { key: 'venue', label: 'Main venue' }, { key: 'hero_image', label: 'Hero image', type: 'image' }, { key: 'currency', label: 'Currency symbol' },
     { key: 'bank_name', label: 'Bank name' }, { key: 'account_name', label: 'Account name' }, { key: 'account_number', label: 'Account number' },
-    { key: 'dress_code', label: 'Dress code note', type: 'textarea' }, { key: 'music_url', label: 'Wedding music (MP3 or audio file)', type: 'audio' }] },
+    { key: 'dress_code', label: 'Dress code note', type: 'textarea' }, { key: 'music_url', label: 'Wedding music (MP3 or audio file)', type: 'audio' },
+    { key: 'favicon', label: 'Browser tab icon (square image, e.g. your monogram)', type: 'image' },
+    { key: 'share_image', label: 'Link preview image (shown when the link is shared on WhatsApp etc.; uses hero image if empty)', type: 'image' },
+    { key: 'share_description', label: 'Link preview text (uses tagline, date and venue if empty)', type: 'textarea' }] },
   Theme: { cols: [] },
   Story: { table: 'story_sections', cols: [{ key: 'position', label: 'Order', type: 'number' }, { key: 'title', label: 'Title' }, { key: 'body', label: 'Text', type: 'textarea' }, { key: 'image', label: 'Photo', type: 'image' }] },
   Schedule: { table: 'events', cols: [{ key: 'position', label: 'Order', type: 'number' }, { key: 'title', label: 'Event' }, { key: 'event_date', label: 'Date', type: 'date' }, { key: 'start_time', label: 'Time' }, { key: 'venue', label: 'Venue' }, { key: 'map_url', label: 'Map link' }, { key: 'description', label: 'Details', type: 'textarea' }] },
@@ -20,11 +25,13 @@ const tabs: Record<string, { cols: Col[]; single?: boolean; noAdd?: boolean; csv
   Colours: { table: 'color_palette', cols: [{ key: 'position', label: 'Order', type: 'number' }, { key: 'role', label: 'Who' }, { key: 'name', label: 'Colour name' }, { key: 'hex', label: 'Hex code (e.g. #9CAF88)' }, { key: 'note', label: 'Note' }] },
   RSVPs: { table: 'rsvps', noAdd: true, csv: true, cols: [{ key: 'name', label: 'Registered as' }, { key: 'invitation_name', label: 'Invitation', readonly: true }, { key: 'invitation_code', label: 'Invitation code', readonly: true }, { key: 'email', label: 'Email' }, { key: 'attending', label: 'Attending', type: 'bool' }, { key: 'guests', label: 'Guests', type: 'number' }, { key: 'dietary', label: 'Dietary' }, { key: 'message', label: 'Message', type: 'textarea' }] },
   Registry: { table: 'registry_items', cols: [{ key: 'position', label: 'Order', type: 'number' }, { key: 'name', label: 'Item' }, { key: 'price', label: 'Price', type: 'number' }, { key: 'description', label: 'Description' }, { key: 'image', label: 'Image', type: 'image' }] },
-  Reservations: { table: 'reservations', noAdd: true, csv: true, cols: [{ key: 'item_id', label: 'Item ID', readonly: true }, { key: 'guest_name', label: 'Real name (private)' }, { key: 'display_name', label: 'Name shown publicly' }, { key: 'status', label: 'Status', type: 'select', options: ['pending', 'confirmed', 'removed'] }] },
+  Reservations: { table: 'reservations', noAdd: true, csv: true, cols: [{ key: 'item_name', label: 'Gift', readonly: true }, { key: 'guest_name', label: 'Guest name (private)' }, { key: 'display_name', label: 'Name shown publicly' }, { key: 'invitation_name', label: 'Invitation link used', readonly: true }, { key: 'invitation_code', label: 'Invitation code', readonly: true }, { key: 'status', label: 'Status', type: 'select', options: ['pending', 'confirmed', 'removed'] }] },
   Gallery: { table: 'gallery_images', cols: [{ key: 'position', label: 'Order', type: 'number' }, { key: 'image', label: 'Photo', type: 'image' }, { key: 'caption', label: 'Caption' }] },
   FAQ: { table: 'faqs', cols: [{ key: 'position', label: 'Order', type: 'number' }, { key: 'question', label: 'Question' }, { key: 'answer', label: 'Answer', type: 'textarea' }] },
   Invitations: { table: 'invitations', noAdd: true, cols: [] },
+  'Guest List': { cols: [] },
   Emails: { cols: [] },
+  Admins: { cols: [] },
 } as any
 
 export default function Admin() {
@@ -65,7 +72,7 @@ export default function Admin() {
             {card('RSVP responses', stats.rsvps)}{card('Attending', stats.yes)}{card('Guests attending', stats.guests)}
             {card('Declined', stats.no)}{card('Gifts reserved', stats.reserved)}{card('Awaiting confirmation', stats.pending)}
             {card('Reserved value', Number(stats.value || 0).toLocaleString())}{card('Invitation seats issued', stats.seatsIssued)}{card('Seats unclaimed', stats.seatsUnclaimed)}</div>
-            : tab === 'Section Manager' ? <SectionManager onEdit={setTab} /> : tab === 'Invitations' ? <InvitationsManager /> : tab === 'Theme' ? <ThemeManager /> : tab === 'Emails' ? <EmailTemplates /> : <Editor key={tab} table={cfg.table} cols={cfg.cols} single={cfg.single} noAdd={cfg.noAdd} csv={cfg.csv} />}
+            : tab === 'Section Manager' ? <SectionManager onEdit={setTab} /> : tab === 'Invitations' ? <InvitationsManager /> : tab === 'Theme' ? <ThemeManager /> : tab === 'Emails' ? <EmailTemplates /> : tab === 'Guest List' ? <GuestList /> : tab === 'Admins' ? <AdminsManager /> : <Editor key={tab} table={cfg.table} cols={cfg.cols} single={cfg.single} noAdd={cfg.noAdd} csv={cfg.csv} />}
         </div>
       </main>
     </div>)

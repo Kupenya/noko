@@ -13,7 +13,7 @@ cloudinary.config({
 })
 
 export async function POST(req: Request) {
-  if (!getAdminEmail()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!(await getAdminEmail())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const form = await req.formData()
   const file = form.get('file')
   if (!(file instanceof File)) return NextResponse.json({ error: 'No image or audio selected.' }, { status: 400 })

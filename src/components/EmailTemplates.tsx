@@ -12,6 +12,7 @@ export default function EmailTemplates() {
   const [settings, setSettings] = useState<any>(null)
   const [templates, setTemplates] = useState<Templates>(DEFAULT_TEMPLATES)
   const [enabled, setEnabled] = useState(true)
+  const [notifyEmail, setNotifyEmail] = useState('')
   const [kind, setKind] = useState<Kind>('attending')
   const [env, setEnv] = useState<{ configured: boolean; adminEmail: string; website: string } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -25,6 +26,7 @@ export default function EmailTemplates() {
         setSettings(row)
         setTemplates(templatesFromSettings(row))
         setEnabled(row.email_enabled !== false)
+        setNotifyEmail(row.notify_email || '')
       }
       if (e.ok) setEnv(await e.json())
     })()
@@ -47,7 +49,7 @@ export default function EmailTemplates() {
     const r = await fetch('/api/admin/crud', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ table: 'site_settings', data: {
-        email_enabled: enabled,
+        email_enabled: enabled, notify_email: notifyEmail.trim() || null,
         email_attending_subject: templates.attending.subject, email_attending_body: templates.attending.body,
         email_declined_subject: templates.declined.subject, email_declined_body: templates.declined.body,
       } }),
@@ -99,6 +101,13 @@ export default function EmailTemplates() {
           <button className="btn !bg-paper !text-primary !border !border-primary/20" disabled={busy || !env?.configured} onClick={sendTest}>Send test to me</button>
           <button className="ml-auto text-xs text-muted underline" type="button" onClick={() => setCurrent(DEFAULT_TEMPLATES[kind])}>Reset to default</button>
         </div>
+      </div>
+
+      <div className="mt-6 bg-paper border border-primary/10 p-5 md:p-6 rounded-[4px]">
+        <p className="text-[10px] uppercase tracking-[0.24em] text-accent-dark">Gift reservation alerts</p>
+        <p className="mt-2 text-sm text-muted">When a guest taps “I’ve paid”, these addresses get an email with the gift, the guest’s name, the invitation link they used, and a button to confirm or remove it. Leave empty to alert every admin.</p>
+        <input className="inp mt-3" value={notifyEmail} onChange={e => setNotifyEmail(e.target.value)} placeholder="bride@example.com, groom@example.com" />
+        <p className="mt-2 text-xs text-muted">Saved with the “Save emails” button above.</p>
       </div>
 
       <div className="mt-6">
