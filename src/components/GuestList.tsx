@@ -76,7 +76,9 @@ export default function GuestList() {
     }
     setSending(null)
     await load()
-    setMessage({ title: failed.length ? 'Passes sent, with some problems' : 'Passes sent', text: failed.length ? `${ids.length - failed.length} sent. Not sent: ${failed.join('; ')}` : `${ids.length} guest${ids.length === 1 ? '' : 's'} received their QR entry pass by email.` })
+    setMessage({ title: failed.length ? 'Passes sent, with some problems' : 'Passes sent', text: failed.length ? `${ids.length - failed.length} sent. Not sent: ${failed.join('; ')}` : ids.length === 1
+        ? `Pass emailed to ${guests.find(g => g.id === ids[0])?.email}. If it is not in the inbox, check the existing conversation, Spam, or Promotions.`
+        : `${ids.length} guests were emailed their QR entry pass.` })
   }
 
   const unsent = guests.filter(g => !g.pass_sent_at)

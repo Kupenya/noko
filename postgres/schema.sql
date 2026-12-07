@@ -150,3 +150,6 @@ alter table rsvps add column if not exists pass_sent_at timestamptz;
 create unique index if not exists rsvps_pass_token_idx on rsvps(pass_token) where pass_token is not null;
 alter table site_settings add column if not exists email_pass_subject text;
 alter table site_settings add column if not exists email_pass_body text;
+-- Count sends and mark replaced passes so resent emails get a distinct subject and notice.
+alter table rsvps add column if not exists pass_send_count int not null default 0;
+alter table rsvps add column if not exists pass_reissued_at timestamptz;
