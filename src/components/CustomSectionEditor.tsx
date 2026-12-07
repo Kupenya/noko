@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import RichTextEditor from '@/components/RichTextEditor'
+import { uploadFile, uploadErrorMessage } from '@/lib/upload'
 
 export type CustomSection = { id?: number; title: string; body: string; image: string | null; visibility: 'everyone' | 'invited' }
 
@@ -30,15 +31,11 @@ export default function CustomSectionEditor({ initial, onSave, onClose }: {
     if (!file) return
     setUploading(true); setError('')
     const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), 90000)
+    const timeout = setTimeout(() => controller.abort(), 180000)
     try {
-      const form = new FormData(); form.append('file', file)
-      const r = await fetch('/api/admin/upload', { method: 'POST', body: form, signal: controller.signal })
-      const b = await r.json().catch(() => ({}))
-      if (!r.ok) setError(b.error || 'Upload failed. Use an image under 4 MB.')
-      else set({ image: b.url })
-    } catch {
-      setError('The upload did not finish. Use an image under 4 MB and try again.')
+      set({ image: await uploadFile(file, controller.signal) })
+    } catch (e) {
+      setError(uploadErrorMessage(e))
     } finally { clearTimeout(timeout); setUploading(false) }
   }
 

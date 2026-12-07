@@ -1,4 +1,5 @@
 'use client'
+import { uploadFile, uploadErrorMessage } from '@/lib/upload'
 import { useEffect, useState } from 'react'
 import Modal from '@/components/Modal'
 export type Col = { key: string; label: string; type?: 'text' | 'number' | 'textarea' | 'date' | 'bool' | 'image' | 'audio' | 'color' | 'select'; options?: string[]; readonly?: boolean }
@@ -76,37 +77,17 @@ export default function Editor({ table, cols, single, noAdd, csv }: { table: str
   async function upload(i: number, key: string, file?: File) {
     if (!file) return
     setLoading(true)
-
     const controller = new AbortController()
-    const timeout = setTimeout(() => controller.abort(), 90000)
+    const timeout = setTimeout(() => controller.abort(), 180000)
     try {
-      const form = new FormData()
-      form.append('file', file)
-      const response = await fetch('/api/admin/upload', { method: 'POST', body: form, signal: controller.signal })
-      clearTimeout(timeout)
-      const body = await response.json().catch(() => ({}))
-      setLoading(false)
-
-      if (!response.ok) {
-        setModal({ type: 'save', row: { title: 'Upload failed', message: body.error || 'Please choose a smaller image and try again.' } })
-        return
-      }
-
-      const updated = { ...rows[i], [key]: body.url }
-      upd(i, key, body.url)
-      await save(updated)
+      const url = await uploadFile(file, controller.signal)
+      upd(i, key, url)
+      await save({ ...rows[i], [key]: url })
     } catch (error: any) {
+      setModal({ type: 'save', row: { title: 'Upload failed', message: uploadErrorMessage(error) } })
+    } finally {
       clearTimeout(timeout)
       setLoading(false)
-      setModal({
-        type: 'save',
-        row: {
-          title: 'Upload could not finish',
-          message: error?.name === 'AbortError'
-            ? 'The upload took too long. Use an image under 4 MB and try again.'
-            : 'The upload connection failed. Check the image and try again.',
-        },
-      })
     }
   }
   function exportCsv() {
