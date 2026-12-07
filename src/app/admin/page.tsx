@@ -58,7 +58,8 @@ export default function Admin() {
           {['Overview', ...Object.keys(tabs)].map(t => <button key={t} onClick={() => setTab(t)} className={`text-left px-3 py-2.5 rounded-[3px] whitespace-nowrap text-xs md:text-sm transition-colors ${tab === t ? 'bg-cream text-primary' : 'text-white/70 hover:bg-white/10 hover:text-white'}`}>{t}</button>)}
         </div>
         <div className="hidden md:flex mt-auto flex-col gap-1">
-          <a href="/" className="px-3 py-2.5 text-sm text-white/70 hover:text-white">View website</a>
+          <a href="/" target="_blank" className="px-3 py-2.5 text-sm text-white/70 hover:text-white">View as invited guest</a>
+          <a href="/?preview=public" target="_blank" className="px-3 py-2.5 text-sm text-white/70 hover:text-white">View as public</a>
           <button className="text-left px-3 py-2.5 text-sm text-white/70 hover:text-white" onClick={() => fetch('/api/admin/logout', { method: 'POST' }).then(() => location.href = '/admin/login')}>Sign out</button>
         </div>
       </aside>
@@ -66,7 +67,7 @@ export default function Admin() {
         <div className="max-w-5xl mx-auto">
           <header className="flex items-end justify-between mb-8">
             <div><p className="text-[9px] uppercase tracking-[0.24em] text-accent-dark">Dashboard</p><h1 className="font-display text-5xl md:text-6xl text-primary mt-2">{tab}</h1></div>
-            <a href="/" className="md:hidden text-xs underline text-primary">View site</a>
+            <div className="md:hidden flex flex-col items-end gap-1 text-xs"><a href="/" target="_blank" className="underline text-primary">View as invited</a><a href="/?preview=public" target="_blank" className="underline text-primary">View as public</a></div>
           </header>
           {tab === 'Overview' ? <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5">
             {card('RSVP responses', stats.rsvps)}{card('Attending', stats.yes)}{card('Guests attending', stats.guests)}

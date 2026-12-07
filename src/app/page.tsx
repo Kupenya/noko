@@ -34,7 +34,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const params = await searchParams
   const [invitation, admin] = await Promise.all([currentInvitation(), getAdminEmail().catch(() => null)])
   // Invited guests (via their link) and admins see everything; everyone else sees the public view.
-  // Admins can preview the public view with ?preview=public.
+  // Admins can preview the public view with ?preview=public (linked from the dashboard).
+  // Nothing on the page tells a visitor which view they are on.
   const previewPublic = !!admin && params.preview === 'public'
   const invited = !previewPublic && (!!invitation || !!admin)
   const allowed = (visibility: string) => invited || visibility !== 'invited'
@@ -76,11 +77,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   })).filter((item: any) => item.title)
   return (
     <main>
-      {admin && (
-        <div className="fixed bottom-4 left-4 z-40 rounded-full bg-ink/85 text-cream text-[11px] px-4 py-2 shadow-lg backdrop-blur">
-          {previewPublic ? <>Previewing the <b>public</b> view · <a className="underline" href="/">See invited view</a></> : <>Admin: you see the <b>invited</b> view · <a className="underline" href="/?preview=public">Preview public view</a></>}
-        </div>
-      )}
       <nav className="fixed top-0 inset-x-0 z-30 backdrop-blur-xl border-b border-ink/[0.07]" style={{ background: 'rgb(var(--c-cream) / .92)' }}>
         <div className="max-w-6xl mx-auto h-16 px-5 md:px-8 flex items-center justify-between">
           <a href="#top" className="font-display text-xl text-primary">{set.couple_names || 'Our Wedding'}</a>
