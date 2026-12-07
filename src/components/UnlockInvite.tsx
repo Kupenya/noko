@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from 'react'
 
-// Public view only: lets an invited guest enter their code, and quietly upgrades
-// invitation links sent before /i/CODE existed (yoursite.com/#rsvp?code=…).
-export default function UnlockInvite({ invalidLink, variant = 'hero' }: { invalidLink?: boolean; variant?: 'hero' | 'section' }) {
+// Public view only, and invisible: the public site must not hint that an invited view
+// exists. It quietly upgrades invitation links sent before /i/CODE existed
+// (yoursite.com/#rsvp?code=…), and only shows a code box to someone who opened an
+// invitation link that did not work.
+export default function UnlockInvite({ invalidLink }: { invalidLink?: boolean }) {
   const [open, setOpen] = useState(false)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
@@ -27,18 +29,12 @@ export default function UnlockInvite({ invalidLink, variant = 'hero' }: { invali
     if (invalidLink) { setOpen(true); history.replaceState(null, '', '/') }
   }, [])
 
-  const trigger = variant === 'hero'
-    ? 'inline-flex mt-10 rounded-full border border-white/50 bg-white/10 backdrop-blur px-7 py-4 text-xs uppercase tracking-[0.18em] hover:bg-white hover:text-primary transition-all'
-    : 'btn'
-
   return (
     <>
-      <button type="button" className={trigger} onClick={() => setOpen(true)}>I have an invitation</button>
       {open && (
         <div className="fixed inset-0 z-[100] bg-primary-deep/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-5 text-left" onClick={() => setOpen(false)}>
           <form className="w-full sm:max-w-sm rounded-t-[24px] sm:rounded-[4px] bg-paper p-6 sm:p-8 shadow-2xl" onClick={e => e.stopPropagation()} onSubmit={e => { e.preventDefault(); unlock(code) }}>
-            <p className="text-[10px] uppercase tracking-[0.24em] text-accent-dark">Invited guests</p>
-            <h3 className="mt-2 font-display text-4xl text-primary">Enter your code</h3>
+            <h3 className="font-display text-4xl text-primary">Enter your code</h3>
             <p className="mt-3 text-sm text-muted">It is in the invitation link the couple sent you, e.g. ABCD-1234.</p>
             <input className="inp mt-5 text-center uppercase tracking-[0.2em]" autoFocus placeholder="ABCD-1234" value={code} onChange={e => setCode(e.target.value.toUpperCase())} />
             {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
