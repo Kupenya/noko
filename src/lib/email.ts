@@ -1,4 +1,6 @@
 import nodemailer from 'nodemailer'
+import { query } from './postgres'
+import { EmailVars, renderEmail, templatesFromSettings } from './emailTemplate'
 
 // Two Gmail modes, chosen automatically by which env vars are set:
 //  A) App Password (default, easiest): SMTP_USER + SMTP_PASS
@@ -18,13 +20,47 @@ function makeTransport() {
   })
 }
 
-export async function sendThanks(to: string, name: string, attending: boolean, couple: string) {
-  const subject = attending ? `Thank you, ${name}! We can't wait to celebrate with you` : `Thank you for letting us know, ${name}`
-  const text = attending
-    ? `Dear ${name},\n\nThank you for your RSVP. We are so happy you will be there. Event details are on our website.\n\nWith love,\n${couple}`
-    : `Dear ${name},\n\nThank you for letting us know. We will miss you and are grateful for your love.\n\nWith love,\n${couple}`
+export const emailConfigured = () => !!process.env.SMTP_USER
+
+export async function sendMail(to: string, message: { subject: string; html: string; text: string }) {
+  if (!emailConfigured()) throw new Error('Email is not configured. Set SMTP_USER and SMTP_PASS in the environment.')
+  await makeTransport().sendMail({ from: process.env.SMTP_FROM || process.env.SMTP_USER, to, ...message })
+}
+
+const fmtDate = (value: any) => {
+  if (!value) return ''
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(typeof value === 'string' ? value : new Date(value).toISOString())
+  if (!match) return ''
+  return new Date(Date.UTC(+match[1], +match[2] - 1, +match[3])).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+}
+
+export function emailVars(settings: any, guest: { name: string; guests: number; invitation?: string }): EmailVars {
+  return {
+    name: guest.name,
+    guests: String(guest.guests),
+    invitation: guest.invitation || guest.name,
+    couple: settings?.couple_names || 'The Couple',
+    date: fmtDate(settings?.wedding_date),
+    venue: settings?.venue || '',
+    website: process.env.APP_URL || '',
+  }
+}
+
+export async function loadEmailSettings() {
+  return (await query('select * from site_settings where id=1')).rows[0] || {}
+}
+
+// Sends the RSVP confirmation using the admin's saved template. Never throws.
+export async function sendRsvpConfirmation(to: string, guest: { name: string; attending: boolean; guests: number; invitation?: string }) {
   try {
-    await makeTransport().sendMail({ from: process.env.SMTP_FROM || process.env.SMTP_USER, to, subject, text })
+    const settings = await loadEmailSettings()
+    if (settings.email_enabled === false || !emailConfigured()) return false
+    const templates = templatesFromSettings(settings)
+    const message = renderEmail(guest.attending ? templates.attending : templates.declined, emailVars(settings, guest), settings)
+    await sendMail(to, message)
     return true
-  } catch (e) { console.error('Email failed:', e); return false }
+  } catch (e) {
+    console.error('RSVP email failed:', e)
+    return false
+  }
 }

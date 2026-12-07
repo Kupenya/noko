@@ -11,9 +11,23 @@ function generateCode() {
   return `${code.slice(0, 4)}-${code.slice(4)}`
 }
 
+const MAX_SEATS = 1000
+const clampSeats = (value: any) => Math.min(Math.max(Math.floor(Number(value)) || 1, 1), MAX_SEATS)
+
 export async function GET() {
   if (!getAdminEmail()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  const result = await query('select * from invitations order by created_at desc')
+  const result = await query(`
+    select i.*,
+      coalesce(sum(r.guests) filter (where r.attending), 0)::int as seats_claimed,
+      coalesce(json_agg(json_build_object(
+        'id', r.id, 'name', r.name, 'email', r.email, 'attending', r.attending,
+        'guests', r.guests, 'created_at', r.created_at
+      ) order by r.created_at) filter (where r.id is not null), '[]') as rsvps
+    from invitations i
+    left join rsvps r on r.invitation_id = i.id
+    group by i.id
+    order by i.created_at desc
+  `)
   return NextResponse.json({ rows: result.rows })
 }
 
@@ -23,7 +37,7 @@ export async function POST(req: Request) {
   const householdName = String(body.householdName || '').trim()
   const email = String(body.email || '').trim().toLowerCase() || null
   const phone = String(body.phone || '').trim() || null
-  const allowedGuests = Math.min(Math.max(Number(body.allowedGuests) || 1, 1), 10)
+  const allowedGuests = clampSeats(body.allowedGuests)
   if (!householdName) return NextResponse.json({ error: 'Guest or household name is required.' }, { status: 400 })
 
   let code = generateCode()
@@ -39,12 +53,15 @@ export async function POST(req: Request) {
   return NextResponse.json({ error: 'Could not generate a unique code.' }, { status: 500 })
 }
 
+// Update status (active/revoked) and/or the number of seats on an invitation.
 export async function PUT(req: Request) {
   if (!getAdminEmail()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const body = await req.json()
   const id = Number(body.id)
   if (!Number.isInteger(id)) return NextResponse.json({ error: 'Invalid invitation.' }, { status: 400 })
-  await query('update invitations set status=$1,used_at=case when $1=$2 then coalesce(used_at,now()) else used_at end where id=$3', [body.status || 'revoked', 'used', id])
+  if (body.status !== undefined && !['active', 'revoked'].includes(body.status)) return NextResponse.json({ error: 'Invalid status.' }, { status: 400 })
+  if (body.status) await query('update invitations set status=$1 where id=$2', [body.status, id])
+  if (body.allowedGuests !== undefined) await query('update invitations set allowed_guests=$1 where id=$2', [clampSeats(body.allowedGuests), id])
   const result = await query('select * from invitations where id=$1', [id])
   return NextResponse.json({ invitation: result.rows[0] })
 }

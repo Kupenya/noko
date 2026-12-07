@@ -63,7 +63,7 @@ export default function WeddingMusic({ url }: { url?: string }) {
         type="button"
         onClick={toggle}
         aria-label={playing ? 'Pause wedding music' : 'Play wedding music'}
-        className="fixed z-40 right-4 bottom-4 md:right-6 md:bottom-6 w-12 h-12 rounded-full border border-white/40 bg-[#173f3b]/95 text-[#f8f5ef] shadow-[0_12px_35px_rgba(23,63,59,.28)] backdrop-blur flex items-center justify-center hover:scale-105 transition-transform"
+        className="fixed z-40 right-4 bottom-4 md:right-6 md:bottom-6 w-12 h-12 rounded-full border border-white/40 bg-primary/95 text-cream shadow-[0_12px_35px_rgb(var(--c-primary)/.28)] backdrop-blur flex items-center justify-center hover:scale-105 transition-transform"
       >
         {playing ? (
           <span className="flex items-end gap-[3px] h-4" aria-hidden="true">

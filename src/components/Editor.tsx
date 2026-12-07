@@ -34,8 +34,10 @@ export default function Editor({ table, cols, single, noAdd, csv }: { table: str
 
   async function save(r: any) {
     setLoading(true)
-    const { id, created_at, updated_at, ...rest } = r
-    Object.keys(rest).forEach(k => { if (rest[k] === '') rest[k] = null })
+    const id = r.id
+    // Only send fields this editor shows and can change; joined/derived values stay out.
+    const rest: any = {}
+    cols.filter(c => !c.readonly && c.key in r).forEach(c => { rest[c.key] = r[c.key] === '' ? null : r[c.key] })
 
     const response = await fetch('/api/admin/crud', {
       method: id ? 'PUT' : 'POST',
@@ -120,21 +122,21 @@ export default function Editor({ table, cols, single, noAdd, csv }: { table: str
       <div className="flex gap-3 mb-5 flex-wrap items-center">
         {!single && <input className="inp !w-auto min-w-[220px]" placeholder="Search" value={q} onChange={e => setQ(e.target.value)} />}
         {!single && !noAdd && <button className="btn" onClick={() => setRows([{ position: rows.length + 1 }, ...rows])}>＋ Add new</button>}
-        {csv && <button className="btn !bg-[#fffdfa] !text-[#173f3b] !border !border-[#173f3b]/20" onClick={exportCsv}>Export CSV</button>}
-        <span className="ml-auto text-[10px] uppercase tracking-[0.16em] text-[#8b8d86]">{rows.length} records</span>
+        {csv && <button className="btn !bg-paper !text-primary !border !border-primary/20" onClick={exportCsv}>Export CSV</button>}
+        <span className="ml-auto text-[10px] uppercase tracking-[0.16em] text-muted-light">{rows.length} records</span>
       </div>
       <div className="space-y-5">
         {shown.map((r, i) => (
-          <div key={r.id ?? 'new' + i} className="bg-[#fffdfa] p-5 md:p-6 rounded-[3px] border border-[#173f3b]/10 shadow-[0_10px_30px_rgba(45,70,62,.04)] grid md:grid-cols-2 gap-4">
+          <div key={r.id ?? 'new' + i} className="bg-paper p-5 md:p-6 rounded-[3px] border border-primary/10 shadow-[0_10px_30px_rgb(var(--c-primary)/.04)] grid md:grid-cols-2 gap-4">
             {cols.map(c => (
               <label key={c.key} className={`text-sm ${c.type === 'textarea' || c.type === 'image' ? 'md:col-span-2' : ''}`}>{c.label}
                 {c.type === 'textarea' ? <textarea className="inp mt-1" rows={3} value={r[c.key] ?? ''} onChange={e => upd(i, c.key, e.target.value)} />
                   : c.type === 'bool' ? <input type="checkbox" className="ml-2" checked={!!r[c.key]} disabled={c.readonly} onChange={e => upd(i, c.key, e.target.checked)} />
                   : c.type === 'select' ? <select className="inp mt-1" value={r[c.key] ?? ''} onChange={e => upd(i, c.key, e.target.value)}>{c.options!.map(o => <option key={o}>{o}</option>)}</select>
-                  : c.type === 'image' ? <div className="mt-2 space-y-3">{r[c.key] && <div className="relative w-fit"><img src={r[c.key]} className="h-24 rounded-md object-cover border border-[#173f3b]/10" alt="" /><button type="button" className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-red-700 text-white text-xs shadow" onClick={() => save({ ...r, [c.key]: null })} aria-label="Remove image">×</button></div>}<input type="file" accept="image/*" onChange={e => upload(i, c.key, e.target.files?.[0])} /></div>
+                  : c.type === 'image' ? <div className="mt-2 space-y-3">{r[c.key] && <div className="relative w-fit"><img src={r[c.key]} className="h-24 rounded-md object-cover border border-primary/10" alt="" /><button type="button" className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-red-700 text-white text-xs shadow" onClick={() => save({ ...r, [c.key]: null })} aria-label="Remove image">×</button></div>}<input type="file" accept="image/*" onChange={e => upload(i, c.key, e.target.files?.[0])} /></div>
                   : c.type === 'audio' ? <div className="mt-2 space-y-3">{r[c.key] && <><audio controls preload="metadata" className="w-full max-w-sm" src={r[c.key]} /><button type="button" className="text-xs text-red-700 underline" onClick={() => save({ ...r, [c.key]: null })}>Remove music</button></>}<input type="file" accept="audio/*" onChange={e => upload(i, c.key, e.target.files?.[0])} /></div>
-                  : c.type === 'color' ? <input className="inp mt-1 h-14 cursor-pointer p-1" type="color" value={/^#[0-9a-f]{6}$/i.test(r[c.key] || '') ? r[c.key] : '#173f3b'} onChange={e => upd(i, c.key, e.target.value)} />
-                  : c.type === 'date' ? <input className="inp mt-2 h-14 cursor-pointer text-[#173f3b] [color-scheme:light]" type="date" value={r[c.key] ?? ''} onChange={e => upd(i, c.key, e.target.value)} />
+                  : c.type === 'color' ? <input className="inp mt-1 h-14 cursor-pointer p-1" type="color" value={/^#[0-9a-f]{6}$/i.test(r[c.key] || '') ? r[c.key] : '#000000'} onChange={e => upd(i, c.key, e.target.value)} />
+                  : c.type === 'date' ? <input className="inp mt-2 h-14 cursor-pointer text-primary [color-scheme:light]" type="date" value={r[c.key] ?? ''} onChange={e => upd(i, c.key, e.target.value)} />
                   : <input className="inp mt-1" type={c.type === 'number' ? 'number' : 'text'} readOnly={c.readonly} value={r[c.key] ?? ''} onChange={e => upd(i, c.key, c.type === 'number' ? (e.target.value === '' ? '' : Number(e.target.value)) : e.target.value)} />}
               </label>))}
             <div className="md:col-span-2 flex items-center gap-3"><button className="btn" onClick={() => save(r)}>Save</button>{!single && <button className="ml-auto min-h-9 rounded-full px-4 text-xs font-medium border border-red-700/20 text-red-700 hover:bg-red-700 hover:text-white transition-colors" onClick={() => del(r)}>Delete</button>}</div>
@@ -143,6 +145,6 @@ export default function Editor({ table, cols, single, noAdd, csv }: { table: str
       </div>
       {modal?.type === 'delete' && <Modal open title="Remove this record?" message="This action cannot be undone." confirmLabel="Delete" danger onConfirm={confirmDelete} onClose={() => setModal(undefined)} />}
       {modal?.type === 'save' && <Modal open title={modal.row?.title || 'Saved'} message={modal.row?.message || 'Your changes are now available on the wedding website.'} confirmLabel="Done" onClose={() => setModal(undefined)} />}
-      {loading && <div className="fixed inset-0 z-[90] bg-[#102d29]/20 backdrop-blur-[2px] flex items-center justify-center"><div className="w-10 h-10 rounded-full border-2 border-[#173f3b]/20 border-t-[#173f3b] animate-spin" /></div>}
+      {loading && <div className="fixed inset-0 z-[90] bg-primary-deep/20 backdrop-blur-[2px] flex items-center justify-center"><div className="w-10 h-10 rounded-full border-2 border-primary/20 border-t-primary animate-spin" /></div>}
     </div>)
 }

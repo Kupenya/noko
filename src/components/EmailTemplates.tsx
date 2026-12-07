@@ -1,0 +1,113 @@
+'use client'
+
+import { useEffect, useMemo, useState } from 'react'
+import Modal from '@/components/Modal'
+import RichTextEditor from '@/components/RichTextEditor'
+import { DEFAULT_TEMPLATES, PLACEHOLDERS, renderEmail, templatesFromSettings } from '@/lib/emailTemplate'
+
+type Kind = 'attending' | 'declined'
+type Templates = Record<Kind, { subject: string; body: string }>
+
+export default function EmailTemplates() {
+  const [settings, setSettings] = useState<any>(null)
+  const [templates, setTemplates] = useState<Templates>(DEFAULT_TEMPLATES)
+  const [enabled, setEnabled] = useState(true)
+  const [kind, setKind] = useState<Kind>('attending')
+  const [env, setEnv] = useState<{ configured: boolean; adminEmail: string; website: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<{ title: string; text: string } | null>(null)
+
+  useEffect(() => {
+    ;(async () => {
+      const [s, e] = await Promise.all([fetch('/api/admin/crud?table=site_settings'), fetch('/api/admin/email-test')])
+      if (s.ok) {
+        const row = (await s.json()).rows?.[0] || {}
+        setSettings(row)
+        setTemplates(templatesFromSettings(row))
+        setEnabled(row.email_enabled !== false)
+      }
+      if (e.ok) setEnv(await e.json())
+    })()
+  }, [])
+
+  const current = templates[kind]
+  const setCurrent = (patch: Partial<Templates[Kind]>) => setTemplates(t => ({ ...t, [kind]: { ...t[kind], ...patch } }))
+
+  const preview = useMemo(() => {
+    const vars = {
+      name: 'Ada Example', guests: kind === 'declined' ? '0' : '2', invitation: 'The Example Family',
+      couple: settings?.couple_names || 'The Couple', date: settings?.wedding_date ? String(settings.wedding_date).slice(0, 10) : '',
+      venue: settings?.venue || '', website: env?.website || 'https://your-wedding-site.com',
+    }
+    return renderEmail(current, vars, settings || {})
+  }, [current, kind, settings, env])
+
+  async function save() {
+    setBusy(true)
+    const r = await fetch('/api/admin/crud', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ table: 'site_settings', data: {
+        email_enabled: enabled,
+        email_attending_subject: templates.attending.subject, email_attending_body: templates.attending.body,
+        email_declined_subject: templates.declined.subject, email_declined_body: templates.declined.body,
+      } }),
+    })
+    setBusy(false)
+    setMessage(r.ok ? { title: 'Emails saved', text: 'Guests will receive these messages after they RSVP.' } : { title: 'Could not save', text: (await r.json()).error || 'Please try again.' })
+  }
+
+  async function sendTest() {
+    setBusy(true)
+    const r = await fetch('/api/admin/email-test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, ...current }) })
+    const b = await r.json(); setBusy(false)
+    setMessage(r.ok ? { title: 'Test email sent', text: `Check ${b.sentTo} (and the spam folder).` } : { title: 'Test email failed', text: b.error || 'Please check the email settings.' })
+  }
+
+  if (!settings) return <p className="text-sm text-muted">Loading…</p>
+
+  return (
+    <div>
+      {env && !env.configured && (
+        <div className="mb-5 p-4 rounded-[4px] bg-accent/10 border border-accent/30 text-sm text-ink">
+          Email sending is not set up on this deployment yet. Add <code>SMTP_USER</code> and <code>SMTP_PASS</code> to the environment; until then RSVPs are saved but no email is sent.
+        </div>
+      )}
+
+      <div className="bg-paper border border-primary/10 p-5 md:p-6 rounded-[4px]">
+        <div className="flex flex-wrap items-center gap-3 justify-between">
+          <div className="inline-flex rounded-full border border-primary/15 p-1">
+            {(['attending', 'declined'] as Kind[]).map(k => (
+              <button key={k} type="button" onClick={() => setKind(k)} className={`px-4 py-2 rounded-full text-xs uppercase tracking-[0.12em] transition-colors ${kind === k ? 'bg-primary text-white' : 'text-muted hover:text-primary'}`}>
+                {k === 'attending' ? 'Guest accepts' : 'Guest declines'}
+              </button>
+            ))}
+          </div>
+          <label className="flex items-center gap-2 text-sm text-ink"><input type="checkbox" className="accent-primary" checked={enabled} onChange={e => setEnabled(e.target.checked)} /> Send confirmation emails</label>
+        </div>
+
+        <label className="block mt-6"><span className="text-xs text-muted">Subject</span>
+          <input className="inp mt-2" value={current.subject} onChange={e => setCurrent({ subject: e.target.value })} />
+        </label>
+        <div className="mt-5">
+          <span className="text-xs text-muted">Message</span>
+          <div className="mt-2"><RichTextEditor key={kind} value={current.body} onChange={body => setCurrent({ body })} placeholders={PLACEHOLDERS} /></div>
+          <p className="mt-2 text-xs text-muted">Words in {'{{double braces}}'} are replaced for each guest, e.g. {'{{name}}'} becomes the name they RSVP&apos;d with.</p>
+        </div>
+
+        <div className="mt-6 flex flex-wrap gap-3">
+          <button className="btn" disabled={busy} onClick={save}>{busy ? 'Please wait…' : 'Save emails'}</button>
+          <button className="btn !bg-paper !text-primary !border !border-primary/20" disabled={busy || !env?.configured} onClick={sendTest}>Send test to me</button>
+          <button className="ml-auto text-xs text-muted underline" type="button" onClick={() => setCurrent(DEFAULT_TEMPLATES[kind])}>Reset to default</button>
+        </div>
+      </div>
+
+      <div className="mt-6">
+        <p className="text-[10px] uppercase tracking-[0.24em] text-accent-dark mb-2">Preview</p>
+        <p className="text-sm text-ink mb-3"><span className="text-muted">Subject:</span> {preview.subject}</p>
+        <iframe title="Email preview" className="w-full h-[520px] rounded-[4px] border border-primary/10 bg-white" sandbox="" srcDoc={preview.html} />
+      </div>
+
+      {message && <Modal open title={message.title} message={message.text} confirmLabel="Done" onClose={() => setMessage(null)} />}
+    </div>
+  )
+}
