@@ -1,4 +1,8 @@
-import { Pool } from 'pg'
+import { Pool, types } from 'pg'
+
+// Return DATE columns as 'YYYY-MM-DD' strings. As JS Dates they become local midnight and
+// shift a day when formatted in UTC on servers east of UTC (e.g. Lagos).
+types.setTypeParser(1082, (value: string) => value)
 import { readFile } from 'fs/promises'
 import path from 'path'
 

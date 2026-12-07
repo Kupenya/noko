@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'crypto'
 import { cookies } from 'next/headers'
+import { query } from './postgres'
 
 const COOKIE_NAME = 'wedding_admin'
 
@@ -34,12 +35,24 @@ export function verifySession(token: string | undefined) {
   }
 }
 
-export function getAdminEmail() {
-  return verifySession(cookies().get(COOKIE_NAME)?.value)
+// A valid cookie is not enough: the admin must still exist, so removing an admin
+// signs them out everywhere immediately.
+export async function getAdminEmail() {
+  const email = verifySession(cookies().get(COOKIE_NAME)?.value)
+  if (!email) return null
+  const result = await query('select 1 from admins where email=$1', [email])
+  return result.rows.length ? email : null
 }
 
-export async function requireAdmin() {
-  return getAdminEmail()
+// Signed, purpose-bound tokens for links sent by email (e.g. confirm a gift reservation).
+export function signToken(purpose: string, id: string | number) {
+  return createHmac('sha256', secret()).update(`${purpose}:${id}`).digest('base64url')
+}
+
+export function verifyToken(purpose: string, id: string | number, token: string) {
+  const expected = Buffer.from(signToken(purpose, id))
+  const actual = Buffer.from(String(token || ''))
+  return actual.length === expected.length && timingSafeEqual(actual, expected)
 }
 
 export { COOKIE_NAME }

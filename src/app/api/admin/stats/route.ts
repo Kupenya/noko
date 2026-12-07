@@ -3,7 +3,7 @@ import { query } from '@/lib/postgres'
 import { getAdminEmail } from '@/lib/auth'
 
 export async function GET() {
-  if (!getAdminEmail()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  if (!(await getAdminEmail())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const [rsvps, reservations, items, seats] = await Promise.all([
     query('select attending,guests from rsvps'),
     query('select item_id,status from reservations'),

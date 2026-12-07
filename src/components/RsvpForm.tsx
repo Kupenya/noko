@@ -75,6 +75,9 @@ export default function RsvpForm() {
       return;
     }
     setValidated(true);
+    try {
+      localStorage.setItem("invite-code", invitationCode.toUpperCase());
+    } catch {}
     setInvitationName(body.householdName || "");
     const total = Number(body.allowedGuests) || 1;
     setTotalSeats(total);

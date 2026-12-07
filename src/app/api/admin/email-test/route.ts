@@ -6,14 +6,14 @@ import { renderEmail } from '@/lib/emailTemplate'
 export const runtime = 'nodejs'
 
 export async function GET() {
-  const admin = getAdminEmail()
+  const admin = (await getAdminEmail())
   if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   return NextResponse.json({ configured: emailConfigured(), adminEmail: admin, website: process.env.APP_URL || '' })
 }
 
 // Sends the template currently in the editor (saved or not) to the signed-in admin.
 export async function POST(req: Request) {
-  const admin = getAdminEmail()
+  const admin = (await getAdminEmail())
   if (!admin) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const body = await req.json()
   const subject = String(body.subject || '').trim()

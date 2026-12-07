@@ -2,6 +2,15 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 
+// The invitation code the guest arrived with (saved by the RSVP form), so the couple knows
+// which invitation a gift came through.
+function inviteCode() {
+  try {
+    const fromUrl = new URLSearchParams(window.location.search).get('code') || new URLSearchParams(window.location.hash.replace(/^#[^?]*\??/, '')).get('code')
+    return (fromUrl || localStorage.getItem('invite-code') || '').toUpperCase()
+  } catch { return '' }
+}
+
 export default function Registry({ items, reservations, settings }: any) {
   const [open, setOpen] = useState<any>(null)
   const [name, setName] = useState('')
@@ -16,7 +25,7 @@ export default function Registry({ items, reservations, settings }: any) {
 
   async function paid() {
     setBusy(true); setMsg('')
-    const r = await fetch('/api/reserve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ item_id: open.id, name, anonymous: anon }) })
+    const r = await fetch('/api/reserve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ item_id: open.id, name, anonymous: anon, code: inviteCode() }) })
     setBusy(false)
     if (r.ok) { setMsg('Thank you. Your thoughtful gift has been reserved.'); router.refresh() }
     else setMsg((await r.json()).error || 'Unable to reserve this gift.')
@@ -65,8 +74,8 @@ export default function Registry({ items, reservations, settings }: any) {
               </div>
 
               {msg.startsWith('Thank') ? <><p className="mt-6 text-center text-primary font-display text-xl">{msg}</p><button className="btn mt-6 w-full" onClick={close}>Close</button></> : <>
-                <label className="block mt-6"><span className="text-xs uppercase tracking-[0.14em] text-muted">Your name</span><input className="inp mt-2" placeholder="Name shown to the couple" disabled={anon} value={name} onChange={e => setName(e.target.value)} /></label>
-                <label className="flex items-center gap-3 mt-4 text-sm text-muted"><input type="checkbox" checked={anon} onChange={e => setAnon(e.target.checked)} className="accent-primary" /> Keep my name anonymous</label>
+                <label className="block mt-6"><span className="text-xs uppercase tracking-[0.14em] text-muted">Your name</span><input className="inp mt-2" placeholder="Name on your transfer" required value={name} onChange={e => setName(e.target.value)} /></label>
+                <label className="flex items-center gap-3 mt-4 text-sm text-muted"><input type="checkbox" checked={anon} onChange={e => setAnon(e.target.checked)} className="accent-primary" /> Show me as “Anonymous” on the website (the couple still sees your name)</label>
                 {msg && <p className="text-red-700 text-sm mt-3">{msg}</p>}
                 <button className="btn w-full mt-5" disabled={busy} onClick={paid}>{busy ? 'Recording…' : who(open.id).length ? "I've sent my contribution" : "I've paid"}</button>
                 <p className="text-[11px] text-muted-light text-center mt-3">Tap this after your transfer has been sent.</p>

@@ -61,3 +61,20 @@ npm run start
 ```
 
 For hosted deployments, point `DB_*` variables to a reachable PostgreSQL server and use persistent storage for uploaded images.
+
+## 7. Deploying one site per couple
+
+Each couple gets its own deployment and its own PostgreSQL database. Per deployment set:
+
+- `DB_*` – that couple's database
+- `ADMIN_SESSION_SECRET` – a long random value, different for every couple (also signs the gift "confirm/remove" email links)
+- `ADMIN_SIGNUP_CODE` – private code for creating extra admins via `/admin/signup`
+- `APP_URL` – the couple's public URL, e.g. `https://adaandtobi.com`. Required for link previews, the website link in RSVP emails and the gift confirmation links.
+- `SMTP_*` – the Gmail account that sends RSVP confirmations and gift alerts
+- `CLOUDINARY_*` – with a different `CLOUDINARY_FOLDER` per couple
+
+In the dashboard, each couple can then set their **Theme** (colours, fonts, suggested looks), **Emails**, browser-tab icon and link-preview image (**Settings**), and invite co-admins (**Admins**).
+
+## 8. Door check-in
+
+In **Guest List**, assign categories (VVIP, VIP, …), tables and seats (or set them on the invitation so everyone on that code inherits them), then **Create usher link** and send it to the ushers. It opens `/door` on their phones: search, filter by category, and check guests in. It shows no emails or phone numbers and gives no dashboard access. **New link** immediately disables the old one.
