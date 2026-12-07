@@ -69,6 +69,6 @@ export async function sendPass(id: number) {
   const qr = `${notice}<p style="text-align:center;margin:24px 0 8px;"><img src="cid:entrypass" width="240" height="240" alt="Your entry QR code" style="display:inline-block;border:8px solid #ffffff;"></p>`
   const message = renderEmail(templatesFromSettings(settings).pass, vars, settings, qr)
   if (copy > 1) message.subject = `Updated: ${message.subject} (copy ${copy})`
-  await sendMail(guest.email, { ...message, attachments: [{ filename: 'entry-pass.png', content: await qrPng(url), cid: 'entrypass' }] })
+  await sendMail(guest.email, { ...message, attachments: [{ filename: 'entry-pass.png', content: await qrPng(url), cid: 'entrypass' }] }, 'entry-pass')
   await query('update rsvps set pass_sent_at = now(), pass_send_count = pass_send_count + 1, pass_reissued_at = null where id = $1', [id])
 }
