@@ -82,3 +82,7 @@ In the dashboard, each couple can then set their **Theme** (colours, fonts, sugg
 3. Click **Create usher code** and send the code to your ushers privately. Ushers open `/door`, enter the code, and tap **Scan pass**. The page shows how many guests are expected, have arrived and are still to come. A pass scanned a second time shows a red **Already checked in**. Ushers can search by name for guests without a pass.
 
 Ushers never see emails or phone numbers and cannot open the dashboard. **New code** signs out every usher immediately. The camera scanner needs HTTPS, which hosted sites already have.
+
+## 9. Public site vs invited guests
+
+The main address (`yoursite.com`) is the **public** site. It shows only sections set to **Everyone** in the Section Manager, hides the venue, and offers an "I have an invitation" box. Invited guests use their personal link (`yoursite.com/i/ABCD-1234`, from the Invitations tab). It unlocks the full site, including **Invited** sections such as Schedule and RSVP, on that device; revoking the invitation removes access. Admins see the invited view, with a "Preview public view" link in the corner.

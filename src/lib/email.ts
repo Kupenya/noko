@@ -57,7 +57,10 @@ const fmtDate = (value: any) => {
   return new Date(Date.UTC(+match[1], +match[2] - 1, +match[3])).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 }
 
-export function emailVars(settings: any, guest: { name: string; guests: number; invitation?: string }): EmailVars {
+// {{website}} is the guest's personal /i/CODE link when we know it, so the site opens in the
+// invited view even in an email app's built-in browser.
+export function emailVars(settings: any, guest: { name: string; guests: number; invitation?: string; code?: string }): EmailVars {
+  const base = (process.env.APP_URL || '').replace(/\/$/, '')
   return {
     name: guest.name,
     guests: String(guest.guests),
@@ -65,7 +68,7 @@ export function emailVars(settings: any, guest: { name: string; guests: number; 
     couple: settings?.couple_names || 'The Couple',
     date: fmtDate(settings?.wedding_date),
     venue: settings?.venue || '',
-    website: process.env.APP_URL || '',
+    website: base && guest.code ? `${base}/i/${encodeURIComponent(guest.code)}` : base,
   }
 }
 
@@ -74,7 +77,7 @@ export async function loadEmailSettings() {
 }
 
 // Sends the RSVP confirmation using the admin's saved template. Never throws.
-export async function sendRsvpConfirmation(to: string, guest: { name: string; attending: boolean; guests: number; invitation?: string }) {
+export async function sendRsvpConfirmation(to: string, guest: { name: string; attending: boolean; guests: number; invitation?: string; code?: string }) {
   try {
     const settings = await loadEmailSettings()
     if (settings.email_enabled === false || !emailConfigured()) return false

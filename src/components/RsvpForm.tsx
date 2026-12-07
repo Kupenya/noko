@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 
-export default function RsvpForm() {
+export default function RsvpForm({ initialCode }: { initialCode?: string }) {
   const [f, setF] = useState<any>({
     name: "",
     email: "",
@@ -52,9 +52,11 @@ export default function RsvpForm() {
       new URLSearchParams(window.location.hash.replace(/^#[^?]*\??/, "")).get(
         "code",
       );
-    if (urlCode) {
-      setCode(urlCode.toUpperCase());
-      validate(urlCode.toUpperCase());
+    // Invited guests arrive via /i/CODE; the server passes their code in.
+    const startCode = urlCode || initialCode;
+    if (startCode) {
+      setCode(startCode.toUpperCase());
+      validate(startCode.toUpperCase());
     }
   }, []);
 

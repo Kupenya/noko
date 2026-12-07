@@ -43,10 +43,10 @@ export async function POST(req: Request) {
       `, [name, email, attending, attending ? requested : 0, String(b.dietary || '').trim() || null, String(b.message || '').trim() || null, invitation.id])
       if (!inserted.rows.length) throw new RsvpError('We already have an RSVP from this email address. Contact the couple if you need to change it.', 409)
 
-      return { rsvpId: inserted.rows[0].id, household: invitation.household_name, guests: attending ? requested : 0 }
+      return { rsvpId: inserted.rows[0].id, household: invitation.household_name, code: invitation.code, guests: attending ? requested : 0 }
     })
 
-    await sendRsvpConfirmation(email, { name, attending, guests: result.guests, invitation: result.household })
+    await sendRsvpConfirmation(email, { name, attending, guests: result.guests, invitation: result.household, code: result.code })
     return NextResponse.json({ ok: true, rsvpId: result.rsvpId })
   } catch (error) {
     if (error instanceof RsvpError) return NextResponse.json({ error: error.message }, { status: error.status })

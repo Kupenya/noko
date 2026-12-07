@@ -27,7 +27,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const s: any = await loadSettings()
   const couple = s.couple_names && s.couple_names !== 'Our Wedding' ? s.couple_names : ''
   const title = couple ? `${couple} | Our Wedding` : 'Our Wedding | Celebration & Registry'
-  const description = s.share_description || [s.tagline, fmtDate(s.wedding_date), s.venue].filter(Boolean).join(' · ') || 'An intimate celebration, wedding details and gift registry.'
+  // Link previews are public, so the default text leaves out the venue.
+  const description = s.share_description || [s.tagline, fmtDate(s.wedding_date)].filter(Boolean).join(' · ') || 'An intimate celebration, wedding details and gift registry.'
   // 1200x630 JPEG keeps WhatsApp/iMessage/Facebook previews sharp and under their size limits.
   const shareImage = cloudinaryResize(s.share_image || s.hero_image, 'c_fill,g_auto,w_1200,h_630,q_auto,f_jpg')
   const icon = s.favicon ? cloudinaryResize(s.favicon, 'c_fill,w_64,h_64,f_png') : undefined

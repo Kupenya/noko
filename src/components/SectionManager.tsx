@@ -44,6 +44,12 @@ export default function SectionManager({ onEdit }: { onEdit: (tab: string) => vo
     await load()
   }
 
+  async function setVisibility(section: any, visibility: 'everyone' | 'invited') {
+    setSections(list => list.map(s => s.id === section.id ? { ...s, visibility } : s))
+    await fetch('/api/admin/crud', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ table: 'site_sections', id: section.id, data: { visibility } }) })
+    await load()
+  }
+
   async function move(section: any, direction: -1 | 1) {
     const active = sections.filter(s => s.enabled).sort((a: any, b: any) => a.position - b.position)
     const index = active.findIndex(s => s.id === section.id)
@@ -63,7 +69,7 @@ export default function SectionManager({ onEdit }: { onEdit: (tab: string) => vo
   return (
     <div>
       <div className="flex items-end justify-between mb-6">
-        <div><p className="text-[10px] uppercase tracking-[0.24em] text-accent-dark">Website structure</p><p className="mt-2 text-sm text-muted">Choose the sections guests can see and arrange their order.</p></div>
+        <div><p className="text-[10px] uppercase tracking-[0.24em] text-accent-dark">Website structure</p><p className="mt-2 text-sm text-muted">Choose the sections, their order, and who sees each one. <b className="text-ink">Everyone</b> sections are on the public website; <b className="text-ink">Invited</b> sections only appear for guests who open their invitation link.</p></div>
         <button className="btn" onClick={() => setCatalogOpen(true)} disabled={!inactive.length}>＋ Add section</button>
       </div>
 
@@ -71,9 +77,17 @@ export default function SectionManager({ onEdit }: { onEdit: (tab: string) => vo
         {active.map((section: any, index: number) => {
           const template = templates.find(t => t.key === section.section_key)
           return (
-            <div key={section.id} className="bg-paper border border-primary/10 rounded-[4px] p-4 flex items-center gap-4">
+            <div key={section.id} className="bg-paper border border-primary/10 rounded-[4px] p-4 flex flex-wrap items-center gap-4">
               <span className="w-10 h-10 shrink-0 rounded-full bg-soft text-primary flex items-center justify-center font-display text-xl">{template?.icon || '•'}</span>
               <button className="text-left flex-1" onClick={() => onEdit(tabFor[section.section_key])}><p className="font-display text-xl text-primary">{section.title}</p><p className="text-xs text-muted-light mt-1">{template?.description}</p></button>
+              <div className="inline-flex shrink-0 rounded-full border border-primary/15 p-0.5 text-[11px]" role="group" aria-label="Who can see this section">
+                {(['everyone', 'invited'] as const).map(v => (
+                  <button key={v} type="button" onClick={() => setVisibility(section, v)}
+                    className={`px-3 py-1.5 rounded-full transition-colors ${(section.visibility || 'everyone') === v ? 'bg-primary text-white' : 'text-muted hover:text-primary'}`}>
+                    {v === 'everyone' ? 'Everyone' : 'Invited'}
+                  </button>
+                ))}
+              </div>
               <div className="flex items-center gap-1">
                 <button title="Move up" disabled={index === 0} onClick={() => move(section, -1)} className="w-9 h-9 rounded-full border border-primary/10 disabled:opacity-30">↑</button>
                 <button title="Move down" disabled={index === active.length - 1} onClick={() => move(section, 1)} className="w-9 h-9 rounded-full border border-primary/10 disabled:opacity-30">↓</button>

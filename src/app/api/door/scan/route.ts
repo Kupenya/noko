@@ -12,6 +12,6 @@ export async function POST(req: Request) {
   if (!token) return NextResponse.json({ error: 'This is not a wedding entry pass.' }, { status: 400 })
   const guest = await guestByPassToken(token)
   if (!guest) return NextResponse.json({ error: 'This pass is not valid. It may have been replaced or cancelled — check the guest list by name.' }, { status: 404 })
-  const { email, pass_token, ...safe } = guest
+  const { email, pass_token, invitation_code, ...safe } = guest
   return NextResponse.json({ guest: safe })
 }

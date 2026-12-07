@@ -56,7 +56,7 @@ export default function InvitationsManager() {
 
   function invitationUrl(code: string) {
     const origin = typeof window !== 'undefined' ? window.location.origin : ''
-    return `${origin}/#rsvp?code=${encodeURIComponent(code)}`
+    return `${origin}/i/${encodeURIComponent(code)}`
   }
 
   function share(row: any) {

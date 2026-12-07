@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 
-export default function MobileNav({ title, items }: { title: string; items: { title: string; id: string }[] }) {
+export default function MobileNav({ title, items, showRegistry = true }: { title: string; items: { title: string; id: string }[]; showRegistry?: boolean }) {
   const [open, setOpen] = useState(false)
   return (
     <>
@@ -22,7 +22,7 @@ export default function MobileNav({ title, items }: { title: string; items: { ti
         <p className="px-3 py-2 font-display text-xl text-primary">{title}</p>
         <div className="grid gap-1">
           {items.map(item => <a key={item.id} href={`#${item.id}`} onClick={() => setOpen(false)} className="px-3 py-3 rounded-[3px] text-xs uppercase tracking-[0.16em] text-muted hover:bg-soft">{item.title}</a>)}
-          <a href="#registry" onClick={() => setOpen(false)} className="mt-1 px-3 py-3 rounded-[3px] bg-primary text-center text-xs uppercase tracking-[0.16em] text-white">Gift Registry</a>
+          {showRegistry && <a href="#registry" onClick={() => setOpen(false)} className="mt-1 px-3 py-3 rounded-[3px] bg-primary text-center text-xs uppercase tracking-[0.16em] text-white">Gift Registry</a>}
         </div>
       </div>}
     </>

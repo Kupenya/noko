@@ -165,3 +165,13 @@ create table if not exists email_log (
   created_at timestamptz not null default now()
 );
 create index if not exists email_log_created_idx on email_log(created_at desc);
+
+-- Public vs invited views: each section is shown to everyone or only to invited guests.
+-- Set the defaults once (when the column is first added) so couples' later choices are kept.
+do $$ begin
+  if not exists (select 1 from information_schema.columns where table_name = 'site_sections' and column_name = 'visibility') then
+    alter table site_sections add column visibility text not null default 'everyone';
+    update site_sections set visibility = 'invited' where section_key in ('schedule', 'rsvp');
+  end if;
+end $$;
+alter table custom_sections add column if not exists visibility text not null default 'everyone';

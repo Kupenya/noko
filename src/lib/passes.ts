@@ -33,7 +33,7 @@ const GUEST_SELECT = `
     r.pass_send_count, r.pass_reissued_at,
     coalesce(nullif(r.category,''), nullif(i.category,'')) as category,
     coalesce(nullif(r.table_no,''), nullif(i.table_no,'')) as table_no,
-    i.household_name as invitation_name
+    i.household_name as invitation_name, i.code as invitation_code
   from rsvps r left join invitations i on i.id = r.invitation_id`
 
 export async function guestByPassToken(token: string) {
@@ -51,7 +51,7 @@ export async function sendPass(id: number) {
   const settings = await loadEmailSettings()
   const url = passUrl(token)
   const vars = {
-    ...emailVars(settings, { name: guest.name, guests: guest.guests, invitation: guest.invitation_name || guest.name }),
+    ...emailVars(settings, { name: guest.name, guests: guest.guests, invitation: guest.invitation_name || guest.name, code: guest.invitation_code }),
     category: guest.category || 'Guest',
     table: guest.table_no || 'To be confirmed',
     seat: guest.seat_no || 'To be confirmed',
