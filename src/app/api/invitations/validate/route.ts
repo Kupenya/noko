@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   const remaining = invitation.allowed_guests - (await seatsClaimed({ query }, invitation.id))
   if (remaining <= 0) return NextResponse.json({ error: fullMessage(), full: true }, { status: 409 })
 
-  // No seat numbers go to the guest: only whether the invite is personal (1 seat) and
-  // whether they may bring anyone.
-  return NextResponse.json({ valid: true, householdName: invitation.household_name, personal: invitation.allowed_guests === 1, canBringGuests: remaining > 1 })
+  // No seat numbers go to the guest: only whether the invite is personal (1 seat).
+  // Each RSVP is one person, so there is no "bring guests" option.
+  return NextResponse.json({ valid: true, householdName: invitation.household_name, personal: invitation.allowed_guests === 1 })
 }
