@@ -26,11 +26,11 @@ export type EmailVars = Partial<Record<(typeof PASS_PLACEHOLDERS)[number]['key']
 export const DEFAULT_TEMPLATES = {
   attending: {
     subject: "Thank you, {{name}}! We can't wait to celebrate with you",
-    body: '<p>Dear {{name}},</p><p>Thank you for your RSVP. We are <b>so happy</b> you will be there, and we have saved <b>{{guests}}</b> seat(s) for you.</p><p>Event details are on our website: <a href="{{website}}">{{website}}</a></p><p><i>With love,</i><br>{{couple}}</p>',
+    body: '<p>Dear {{name}},</p><p>Thank you for your RSVP. We are <b>so happy</b> you will be there, and we have saved a seat for you.</p><p>Event details are on our website: <a href="{{website}}">{{website}}</a></p><p><i>With love,</i><br>{{couple}}</p>',
   },
   pass: {
     subject: 'Your entry pass for {{couple}}',
-    body: '<p>Dear {{name}},</p><p>We are counting down to {{date}}! Please show the QR code below to the ushers when you arrive. It admits <b>{{guests}}</b> guest(s).</p><p><b>Category:</b> {{category}}<br><b>Table:</b> {{table}}<br><b>Seat:</b> {{seat}}</p><p>You can also open your pass here: <a href="{{pass_link}}">{{pass_link}}</a></p><p><i>Please keep this pass to yourself. Each pass can only be used once.</i></p><p>With love,<br>{{couple}}</p>',
+    body: '<p>Dear {{name}},</p><p>We are counting down to {{date}}! Please show the QR code below to the ushers when you arrive. It admits one guest: you.</p><p><b>Category:</b> {{category}}<br><b>Table:</b> {{table}}<br><b>Seat:</b> {{seat}}</p><p>You can also open your pass here: <a href="{{pass_link}}">{{pass_link}}</a></p><p><i>Please keep this pass to yourself. Each pass can only be used once.</i></p><p>With love,<br>{{couple}}</p>',
   },
   declined: {
     subject: 'Thank you for letting us know, {{name}}',

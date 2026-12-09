@@ -17,6 +17,3 @@ export function invitationProblem(invitation: any) {
 // whoever shared the link (e.g. a parent with 30 seats) shouldn't have that exposed.
 export const fullMessage = () =>
   'This invitation is no longer accepting responses. Please contact the person who invited you.'
-
-export const tooManyMessage = () =>
-  'This invitation cannot include that many guests. Please reduce the number, or contact the person who invited you.'

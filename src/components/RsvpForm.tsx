@@ -2,18 +2,12 @@
 import { useEffect, useState } from "react";
 
 export default function RsvpForm({ initialCode }: { initialCode?: string }) {
-  const [f, setF] = useState<any>({
-    name: "",
-    email: "",
-    attending: true,
-    guests: 1,
-    dietary: "",
-    message: "",
-  });
+  // One RSVP is one person; on a shared invitation each guest registers in turn.
+  const blank = { name: "", email: "", attending: true, dietary: "", message: "" };
+  const [f, setF] = useState<any>(blank);
   const [state, setState] = useState<"idle" | "sending" | "done">("idle");
   const [err, setErr] = useState("");
   const [code, setCode] = useState("");
-  const [canBringGuests, setCanBringGuests] = useState(false);
   const [personal, setPersonal] = useState(true);
   const [invitationName, setInvitationName] = useState("");
   const [validated, setValidated] = useState(false);
@@ -31,11 +25,7 @@ export default function RsvpForm({ initialCode }: { initialCode?: string }) {
     const r = await fetch("/api/rsvp", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...f,
-        code,
-        guests: canBringGuests ? Math.max(Number(f.guests) || 1, 1) : 1,
-      }),
+      body: JSON.stringify({ ...f, code }),
     });
     if (r.ok) setState("done");
     else {
@@ -82,12 +72,10 @@ export default function RsvpForm({ initialCode }: { initialCode?: string }) {
     } catch {}
     setInvitationName(body.householdName || "");
     setPersonal(!!body.personal);
-    setCanBringGuests(!!body.canBringGuests);
     setF((current: any) => ({
       ...current,
       // A shared code (e.g. from a parent) shouldn't prefill the sharer's name as the guest's.
       name: current.name || (body.personal ? body.householdName || "" : ""),
-      guests: 1,
     }));
   }
 
@@ -104,8 +92,27 @@ export default function RsvpForm({ initialCode }: { initialCode?: string }) {
           Thank you, {f.name}
         </h3>
         <p className="mt-4 text-sm text-muted">
-          We have recorded your response and sent it for {f.email}.
+          We have recorded your response and sent a confirmation to {f.email}.
         </p>
+        {!personal && (
+          <div className="mt-8 pt-8 border-t border-primary/10">
+            <p className="text-sm text-muted">
+              Registering for others on this invitation? Each guest needs their own name and email, so they get their own entry pass.
+            </p>
+            <button
+              type="button"
+              className="btn mt-5"
+              onClick={() => {
+                setF(blank);
+                setErr("");
+                setState("idle");
+                validate(code);
+              }}
+            >
+              Register another guest
+            </button>
+          </div>
+        )}
       </div>
     );
 
@@ -219,22 +226,8 @@ export default function RsvpForm({ initialCode }: { initialCode?: string }) {
       </div>
 
       {f.attending && (
-        <div className="grid md:grid-cols-2 gap-5 mt-7">
-          {canBringGuests && (
-            <label>
-              <span className="text-[10px] uppercase tracking-[0.16em] text-muted">
-                Number of guests (including you)
-              </span>
-              <input
-                className="inp mt-2"
-                type="number"
-                min={1}
-                value={f.guests}
-                onChange={(e) => set("guests", e.target.value)}
-              />
-            </label>
-          )}
-          <label>
+        <div className="mt-7">
+          <label className="block">
             <span className="text-[10px] uppercase tracking-[0.16em] text-muted">
               Dietary notes
             </span>

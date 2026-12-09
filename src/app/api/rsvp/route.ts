@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { withTransaction } from '@/lib/postgres'
 import { sendRsvpConfirmation } from '@/lib/email'
-import { fullMessage, invitationProblem, seatsClaimed, tooManyMessage } from '@/lib/invitations'
+import { fullMessage, invitationProblem, seatsClaimed } from '@/lib/invitations'
 
 export const runtime = 'nodejs'
 
@@ -15,12 +15,13 @@ export async function POST(req: Request) {
   const email = String(b.email || '').trim().toLowerCase()
   const code = String(b.code || '').trim().toUpperCase()
   const attending = !!b.attending
-  const requested = Math.floor(Number(b.guests) || 1)
+  // One RSVP is one person. A shared invitation (e.g. 30 seats from a parent) is
+  // filled one guest at a time, each with their own name, email and pass.
+  const guests = attending ? 1 : 0
 
   if (!code) return NextResponse.json({ error: 'Enter your invitation code.' }, { status: 400 })
   if (!name) return NextResponse.json({ error: 'Enter your full name.' }, { status: 400 })
   if (!/^\S+@\S+\.\S+$/.test(email)) return NextResponse.json({ error: 'Enter a valid email address.' }, { status: 400 })
-  if (attending && requested < 1) return NextResponse.json({ error: 'Enter at least 1 guest.' }, { status: 400 })
 
   try {
     const result = await withTransaction(async client => {
@@ -31,19 +32,16 @@ export async function POST(req: Request) {
 
       const remaining = invitation.allowed_guests - (await seatsClaimed(client, invitation.id))
       if (remaining <= 0) throw new RsvpError(fullMessage(), 409)
-      if (attending && requested > remaining) {
-        throw new RsvpError(tooManyMessage(), 409)
-      }
 
       const inserted = await client.query(`
         insert into rsvps (name,email,attending,guests,dietary,message,invitation_id,updated_at)
         values ($1,$2,$3,$4,$5,$6,$7,now())
         on conflict (email) do nothing
         returning id
-      `, [name, email, attending, attending ? requested : 0, String(b.dietary || '').trim() || null, String(b.message || '').trim() || null, invitation.id])
+      `, [name, email, attending, guests, String(b.dietary || '').trim() || null, String(b.message || '').trim() || null, invitation.id])
       if (!inserted.rows.length) throw new RsvpError('We already have an RSVP from this email address. Contact the couple if you need to change it.', 409)
 
-      return { rsvpId: inserted.rows[0].id, household: invitation.household_name, code: invitation.code, guests: attending ? requested : 0 }
+      return { rsvpId: inserted.rows[0].id, household: invitation.household_name, code: invitation.code, guests }
     })
 
     await sendRsvpConfirmation(email, { name, attending, guests: result.guests, invitation: result.household, code: result.code })
