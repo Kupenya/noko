@@ -175,3 +175,36 @@ do $$ begin
   end if;
 end $$;
 alter table custom_sections add column if not exists visibility text not null default 'everyone';
+
+-- Wedding budget: planned costs, payments made against them, and money received.
+alter table site_settings add column if not exists budget_total numeric(14,2) check (budget_total is null or budget_total >= 0);
+create table if not exists budget_items (
+  id bigint generated always as identity primary key,
+  category text not null default 'Other',
+  name text not null,
+  vendor text,
+  estimate numeric(14,2) not null default 0 check (estimate >= 0),
+  cost numeric(14,2) check (cost is null or cost >= 0), -- agreed price; empty until booked
+  due_date date,
+  notes text,
+  created_at timestamptz not null default now()
+);
+create table if not exists budget_payments (
+  id bigint generated always as identity primary key,
+  item_id bigint not null references budget_items(id) on delete cascade,
+  amount numeric(14,2) not null check (amount > 0),
+  paid_on date not null default current_date,
+  paid_by text,
+  note text,
+  created_at timestamptz not null default now()
+);
+create index if not exists budget_payments_item_idx on budget_payments(item_id);
+create table if not exists budget_income (
+  id bigint generated always as identity primary key,
+  kind text not null default 'gift' check (kind in ('gift','contribution')),
+  from_name text not null,
+  amount numeric(14,2) not null check (amount > 0),
+  received_on date not null default current_date,
+  note text,
+  created_at timestamptz not null default now()
+);

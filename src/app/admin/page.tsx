@@ -7,6 +7,7 @@ import ThemeManager from '@/components/ThemeManager'
 import EmailTemplates from '@/components/EmailTemplates'
 import GuestList from '@/components/GuestList'
 import AdminsManager from '@/components/AdminsManager'
+import BudgetManager from '@/components/BudgetManager'
 
 const T: Col['type'] = 'text'
 const tabs: Record<string, { cols: Col[]; single?: boolean; noAdd?: boolean; csv?: boolean }> = {
@@ -30,6 +31,7 @@ const tabs: Record<string, { cols: Col[]; single?: boolean; noAdd?: boolean; csv
   FAQ: { table: 'faqs', cols: [{ key: 'position', label: 'Order', type: 'number' }, { key: 'question', label: 'Question' }, { key: 'answer', label: 'Answer', type: 'textarea' }] },
   Invitations: { table: 'invitations', noAdd: true, cols: [] },
   'Guest List': { cols: [] },
+  Budget: { cols: [] },
   Emails: { cols: [] },
   Admins: { cols: [] },
 } as any
@@ -64,7 +66,7 @@ export default function Admin() {
         </div>
       </aside>
       <main className="flex-1 p-5 md:p-10 lg:p-12 min-w-0">
-        <div className="max-w-5xl mx-auto">
+        <div className={`${tab === 'Budget' ? 'max-w-6xl' : 'max-w-5xl'} mx-auto`}>
           <header className="flex items-end justify-between mb-8">
             <div><p className="text-[9px] uppercase tracking-[0.24em] text-accent-dark">Dashboard</p><h1 className="font-display text-5xl md:text-6xl text-primary mt-2">{tab}</h1></div>
             <div className="md:hidden flex flex-col items-end gap-1 text-xs"><a href="/" target="_blank" className="underline text-primary">View as invited</a><a href="/?preview=public" target="_blank" className="underline text-primary">View as public</a></div>
@@ -73,7 +75,7 @@ export default function Admin() {
             {card('RSVP responses', stats.rsvps)}{card('Attending', stats.yes)}{card('Guests attending', stats.guests)}
             {card('Declined', stats.no)}{card('Gifts reserved', stats.reserved)}{card('Awaiting confirmation', stats.pending)}
             {card('Reserved value', Number(stats.value || 0).toLocaleString())}{card('Invitation seats issued', stats.seatsIssued)}{card('Seats unclaimed', stats.seatsUnclaimed)}</div>
-            : tab === 'Section Manager' ? <SectionManager onEdit={setTab} /> : tab === 'Invitations' ? <InvitationsManager /> : tab === 'Theme' ? <ThemeManager /> : tab === 'Emails' ? <EmailTemplates /> : tab === 'Guest List' ? <GuestList /> : tab === 'Admins' ? <AdminsManager /> : <Editor key={tab} table={cfg.table} cols={cfg.cols} single={cfg.single} noAdd={cfg.noAdd} csv={cfg.csv} />}
+            : tab === 'Section Manager' ? <SectionManager onEdit={setTab} /> : tab === 'Invitations' ? <InvitationsManager /> : tab === 'Theme' ? <ThemeManager /> : tab === 'Emails' ? <EmailTemplates /> : tab === 'Guest List' ? <GuestList /> : tab === 'Admins' ? <AdminsManager /> : tab === 'Budget' ? <BudgetManager /> : <Editor key={tab} table={cfg.table} cols={cfg.cols} single={cfg.single} noAdd={cfg.noAdd} csv={cfg.csv} />}
         </div>
       </main>
     </div>)
